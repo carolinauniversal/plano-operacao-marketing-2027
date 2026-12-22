@@ -6,7 +6,8 @@ const KF_PERIODOS = [
   { valor: 'todos', rotulo: 'Todos os prazos' }, { valor: 'atrasadas', rotulo: 'Atrasadas' }, { valor: 'hoje', rotulo: 'Hoje' },
   { valor: 'semana', rotulo: 'Esta semana' }, { valor: 'mes', rotulo: 'Este mês' }, { valor: '30', rotulo: 'Próximos 30 dias' }
 ];
-const KF_PESO_PRIORIDADE = { 'Urgente': 0, 'Alta': 1, 'Média': 2, 'Baixa': 3 };
+// Prioridades: vêm do cadastro (Admin → Cadastros); a ordem do cadastro define o peso
+let kfChavePrioridades = '';
 
 let kfPeriodo = 'todos';
 let kfLimites = {};
@@ -21,14 +22,27 @@ const kfIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const kfDataBr = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 
 function kfOpcoesPrioridade() {
-  return Object.keys(KF_PESO_PRIORIDADE).map(p => `<option value="${p}">${p}</option>`).join('');
+  return Object.keys(CORES_PRIORIDADE).map(p => `<option value="${escaparHtml(p)}">${escaparHtml(p)}</option>`).join('');
+}
+
+// Refaz os menus de prioridade quando o cadastro muda, mantendo a escolha
+function kfAtualizarPrioridades() {
+  const chave = Object.keys(CORES_PRIORIDADE).join('|');
+  if (chave === kfChavePrioridades) return;
+  kfChavePrioridades = chave;
+  const selects = [kfEl('filtroPrioridadeKanban'), ...STATUS_TAREFA.map(s => kfEl(`kfPrioC-${s.coluna}`))].filter(Boolean);
+  selects.forEach(sel => {
+    const anterior = sel.value;
+    const primeira = sel.options[0] ? sel.options[0].outerHTML : '<option value="todas">Todas</option>';
+    sel.innerHTML = primeira + kfOpcoesPrioridade();
+    sel.value = [...sel.options].some(o => o.value === anterior) ? anterior : 'todas';
+  });
 }
 
 // Controles de cada coluna e opções fixas (uma única vez)
 function kfMontar() {
   if (kfMontado) return;
   kfMontado = true;
-  kfEl('filtroPrioridadeKanban').insertAdjacentHTML('beforeend', kfOpcoesPrioridade());
   kfEl('kfPeriodos').innerHTML = KF_PERIODOS.map(p =>
     `<button type="button" data-periodo="${p.valor}" onclick="kfEscolherPeriodo('${p.valor}')" class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition"></button>`).join('');
   kfEl('kfPeriodos').querySelectorAll('button').forEach((b, i) => { b.textContent = KF_PERIODOS[i].rotulo; });
@@ -42,7 +56,7 @@ function kfMontar() {
         <input id="kfBuscaC-${c}" type="search" oninput="kfDigitou()" placeholder="Filtrar nesta coluna..." class="${campo}">
         <div class="grid grid-cols-2 gap-1.5">
           <div><label for="kfPrioC-${c}" class="sr-only">Prioridade na coluna ${s.rotulo}</label>
-            <select id="kfPrioC-${c}" onchange="kfMudou()" class="${campo}"><option value="todas">Prioridade</option>${kfOpcoesPrioridade()}</select></div>
+            <select id="kfPrioC-${c}" onchange="kfMudou()" class="${campo}"><option value="todas">Prioridade</option></select></div>
           <div><label for="kfOrdemC-${c}" class="sr-only">Ordenar a coluna ${s.rotulo}</label>
             <select id="kfOrdemC-${c}" onchange="kfMudou()" data-padrao="${ordemPadrao}" class="${campo}">
               <option value="prazo_asc">Prazo: próximo</option><option value="prazo_desc">Prazo: distante</option>
@@ -97,6 +111,7 @@ function kfTextoDaTarefa(t, hoje) {
 
 function kfFiltrarGeral(lista) {
   kfMontar();
+  kfAtualizarPrioridades();
   kfPreencherPilares();
   const hoje = dataLocalISO();
   const termos = kfTermos(kfEl('kfBusca').value);
@@ -117,7 +132,7 @@ function kfFiltrarGeral(lista) {
 
 function kfOrdenar(lista, ordem) {
   const porPrazo = (a, b) => String(a.prazo).localeCompare(String(b.prazo)) || (Date.parse(a.previsaoInicio || 0) || 0) - (Date.parse(b.previsaoInicio || 0) || 0);
-  const peso = t => { const p = KF_PESO_PRIORIDADE[t.prioridade || 'Média']; return p === undefined ? 9 : p; };
+  const peso = t => cadPesoPrioridade(t.prioridade);
   const regras = {
     prazo_asc: porPrazo,
     prazo_desc: (a, b) => porPrazo(b, a),
@@ -147,7 +162,7 @@ function kfVisiveis(lista) {
 }
 
 function kfQtdFiltrosAtivos() {
-  const r = usuarioLogado.role === 'colaborador' ? 'todos' : kfEl('filtroResponsavelKanban').value;
+  const r = !pode('atividades_equipe.ver') ? 'todos' : kfEl('filtroResponsavelKanban').value;
   return [kfEl('filtroProjetoKanban').value !== 'todos', kfEl('filtroPilarKanban').value !== 'todos', r !== 'todos',
     kfEl('filtroPrioridadeKanban').value !== 'todas', kfPeriodo !== 'todos', !!kfEl('kfDe').value, !!kfEl('kfAte').value].filter(Boolean).length;
 }
