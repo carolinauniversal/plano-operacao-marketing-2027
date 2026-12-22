@@ -32,13 +32,11 @@ function rtRedesenhar() {
   const rolagemPagina = window.scrollY;
 
   renderizarKanbanGeral();
-  if (usuarioLogado.role === 'colaborador') {
-    if (!document.getElementById('colab-tela-dashboard').classList.contains('hidden')) renderizarDashboardColaborador();
-  } else {
-    renderizarPainelAndamento();
-    if (usuarioLogado.role === 'gestor') renderizarBannerEmProducao('gestor-em-producao');
-    renderizarTabelaUsuariosEquipe();
-  }
+  if (!document.getElementById('colab-tela-dashboard').classList.contains('hidden')) renderizarDashboardColaborador();
+  if (pode('orcamento.ver')) renderizarPainelAndamento();
+  if (pode('atividades.receber')) renderizarBannerEmProducao('gestor-em-producao');
+  renderizarSolicitacoesAcesso();
+  if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
 
   if (typeof pavAoAtualizarDados === 'function') pavAoAtualizarDados(); // painel-ao-vivo.js (se estiver aberto)
   if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
