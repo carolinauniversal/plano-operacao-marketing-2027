@@ -23,7 +23,7 @@ const KPI_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set'
 // Carga
 // ---------------------------------------------------------------------------
 async function kpiCarregar() {
-  if (!usuarioLogado || usuarioLogado.role === 'colaborador') { kpis = []; afericoes = []; return; }
+  if (!usuarioLogado || !pode('kpis.ver')) { kpis = []; afericoes = []; return; }
   const [rk, ra] = await Promise.all([
     clienteSupabase.from('projeto_kpis').select('*').order('criado_em'),
     clienteSupabase.from('kpi_afericoes').select('*').order('periodo_inicio')
@@ -274,7 +274,7 @@ function kpiGarantirModais() {
 }
 
 function kpiAbrirNovo(projetoId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.inserir')) return;
   kpiGarantirModais();
   const p = projetos.find(x => x.id === projetoId);
   document.getElementById('kpiModalTitulo').textContent = 'Novos KPIs';
@@ -288,7 +288,7 @@ function kpiAbrirNovo(projetoId) {
 }
 
 function kpiAbrirEditar(kpiId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.alterar')) return;
   kpiGarantirModais();
   const k = kpis.find(x => x.id === kpiId);
   if (!k) return;
@@ -306,9 +306,9 @@ function kpiAbrirEditar(kpiId) {
 
 async function kpiSalvar(e) {
   e.preventDefault();
-  if (!usuarioPodeGerir()) return;
   const projetoId = document.getElementById('kpiModalProjeto').value;
   const id = document.getElementById('kpiModalId').value;
+  if (!usuarioPodeGerir(id ? 'kpis.alterar' : 'kpis.inserir')) return;
   const { itens, erro } = kpiColetarLinhas('kpiModalCampos');
   if (erro) { notificar(erro, 'erro'); return; }
   if (!itens.length) { notificar('Preencha ao menos um KPI.', 'erro'); return; }
@@ -333,7 +333,7 @@ async function kpiSalvar(e) {
 }
 
 async function kpiAlternarAtivo(kpiId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.alterar')) return;
   const k = kpis.find(x => x.id === kpiId);
   if (!k) return;
   if (k.ativo) {
@@ -357,7 +357,7 @@ let kpiLinhasAfericao = [];
 
 // modo 'pendentes': todas as aferições em atraso/pendentes · modo kpi: períodos recentes de um KPI
 function kpiAbrirAfericoes(kpiId = null) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.inserir')) return;
   kpiGarantirModais();
   const hoje = new Date();
   if (kpiId) {
@@ -390,7 +390,7 @@ function kpiAbrirAfericoes(kpiId = null) {
         <td class="p-2"><input type="number" step="any" data-i="${i}" data-campo="valor" value="${l.atual ? l.atual.valor : ''}" placeholder="${l.kpi.unidade === '%' ? 'Ex: 4,5' : 'Valor'}" class="${KPI_INPUT}">
           ${l.kpi.tipoMeta === 'acumulada' ? '<div class="text-[10px] text-neutral-500 mt-0.5">valor do período (não o total)</div>' : ''}</td>
         <td class="p-2"><input type="text" data-i="${i}" data-campo="obs" maxlength="2000" value="${escaparHtml(l.atual ? l.atual.observacao : '')}" placeholder="Fonte, contexto…" class="${KPI_INPUT}"></td>
-        <td class="p-2 text-right">${l.atual ? `<button type="button" onclick="kpiExcluirAfericao('${l.atual.id}', '${l.kpi.id}')" title="Apagar esta aferição" class="text-red-600 hover:underline text-[11px] font-bold">Apagar</button>` : ''}</td>
+        <td class="p-2 text-right">${l.atual && pode('kpis.excluir') ? `<button type="button" onclick="kpiExcluirAfericao('${l.atual.id}', '${l.kpi.id}')" title="Apagar esta aferição" class="text-red-600 hover:underline text-[11px] font-bold">Apagar</button>` : ''}</td>
       </tr>`;
   }).join('') : '<tr><td colspan="6" class="p-6 text-center text-emerald-700 font-semibold">✓ Tudo em dia.</td></tr>';
   document.getElementById('modalAfericoes').classList.remove('hidden');
@@ -400,7 +400,7 @@ function kpiAbrirAfericoes(kpiId = null) {
 
 async function kpiSalvarAfericoes(e) {
   e.preventDefault();
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.inserir')) return;
   const itens = [];
   kpiLinhasAfericao.forEach((l, i) => {
     const valor = document.querySelector(`#afericaoLinhas [data-i="${i}"][data-campo="valor"]`).value.trim();
@@ -420,7 +420,7 @@ async function kpiSalvarAfericoes(e) {
 }
 
 async function kpiExcluirAfericao(afericaoId, kpiId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('kpis.excluir')) return;
   const r = await abrirDialogo({
     titulo: 'Apagar aferição?',
     mensagem: 'O período volta a ficar sem valor (e entra nos alertas, se já estiver encerrado).',
@@ -448,7 +448,7 @@ document.addEventListener('keydown', ev => {
 function kpiRenderizarAlerta() {
   const alvo = document.getElementById('gestor-alerta-kpis');
   if (!alvo) return;
-  if (!usuarioLogado || usuarioLogado.role !== 'gestor') { alvo.innerHTML = ''; return; }
+  if (!usuarioLogado || !pode('kpis.inserir')) { alvo.innerHTML = ''; return; }
   if (!kpisDisponiveis) { alvo.innerHTML = ''; return; }
   const pend = kpiPendencias();
   if (!pend.length) { alvo.innerHTML = ''; return; }
@@ -469,8 +469,9 @@ function kpiRenderizarAlerta() {
 // Bloco de KPIs no card do projeto (aba Projetos & Pilares)
 // ---------------------------------------------------------------------------
 function kpiBlocoProjeto(p) {
-  if (!usuarioLogado || usuarioLogado.role === 'colaborador') return '';
-  const gestor = usuarioLogado.role === 'gestor';
+  if (!usuarioLogado || !pode('kpis.ver')) return '';
+  const registrar = pode('kpis.inserir'), alterar = pode('kpis.alterar');
+  const gestor = registrar || alterar;
   const doProjeto = kpis.filter(k => k.projetoId === p.id);
   const ativos = doProjeto.filter(k => k.ativo), arquivados = doProjeto.filter(k => !k.ativo);
   const pend = kpiPendencias().filter(x => x.kpi.projetoId === p.id);
@@ -488,9 +489,9 @@ function kpiBlocoProjeto(p) {
         <td class="py-1.5 pr-2 whitespace-nowrap"><span class="inline-flex items-center gap-1 text-[10px] font-bold text-neutral-800"><span class="w-2 h-2 rounded-full" style="background:${r.status.cor}"></span>${r.status.icone} ${r.status.rotulo}${r.atingimento != null ? ` (${(Math.round(r.atingimento * 10) / 10).toLocaleString('pt-BR')}%)` : ''}</span>
           ${pk ? `<div class="text-[10px] font-bold text-amber-700">● ${pk} aferição(ões) pendente(s)</div>` : ''}</td>
         ${gestor ? `<td class="py-1.5 text-right whitespace-nowrap">
-          ${k.ativo ? `<button onclick="kpiAbrirAfericoes('${k.id}')" class="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold">Registrar</button>` : ''}
-          <button onclick="kpiAbrirEditar('${k.id}')" class="px-2 py-0.5 rounded border border-neutral-300 hover:bg-neutral-100 text-[10px] font-bold">Editar</button>
-          <button onclick="kpiAlternarAtivo('${k.id}')" class="px-1 text-[10px] font-bold text-neutral-500 hover:underline">${k.ativo ? 'Arquivar' : 'Reativar'}</button></td>` : ''}
+          ${k.ativo && registrar ? `<button onclick="kpiAbrirAfericoes('${k.id}')" class="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold">Registrar</button>` : ''}
+          ${alterar ? `<button onclick="kpiAbrirEditar('${k.id}')" class="px-2 py-0.5 rounded border border-neutral-300 hover:bg-neutral-100 text-[10px] font-bold">Editar</button>
+          <button onclick="kpiAlternarAtivo('${k.id}')" class="px-1 text-[10px] font-bold text-neutral-500 hover:underline">${k.ativo ? 'Arquivar' : 'Reativar'}</button>` : ''}</td>` : ''}
       </tr>`;
   };
   const cab = `<thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
@@ -500,11 +501,11 @@ function kpiBlocoProjeto(p) {
     <div class="rounded-lg border border-neutral-200 p-3 space-y-2 bg-white">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <p class="text-xs font-black uppercase text-neutral-800">📈 KPIs do projeto <span class="text-neutral-400 font-bold">(${ativos.length})</span></p>
-        ${gestor ? `<button onclick="kpiAbrirNovo('${p.id}')" class="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-bold hover:bg-neutral-100">＋ KPI</button>` : ''}
+        ${registrar ? `<button onclick="kpiAbrirNovo('${p.id}')" class="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-bold hover:bg-neutral-100">＋ KPI</button>` : ''}
       </div>
       ${!kpisDisponiveis ? '<p class="text-[11px] text-amber-700">Os KPIs ainda não estão disponíveis no banco (migração pendente).</p>'
         : ativos.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">${cab}<tbody class="divide-y divide-neutral-100">${ativos.map(linha).join('')}</tbody></table></div>`
-        : `<p class="text-[11px] text-neutral-400">Nenhum KPI definido.${gestor ? ' Use "＋ KPI" para incluir os indicadores deste projeto.' : ''}</p>`}
+        : `<p class="text-[11px] text-neutral-400">Nenhum KPI definido.${registrar ? ' Use "＋ KPI" para incluir os indicadores deste projeto.' : ''}</p>`}
       ${arquivados.length ? `<details><summary class="cursor-pointer text-[10px] font-bold text-neutral-500 select-none">Arquivados (${arquivados.length})</summary>
         <div class="overflow-x-auto custom-scrollbar mt-1"><table class="w-full text-left text-[11px] text-neutral-700">${cab}<tbody class="divide-y divide-neutral-100">${arquivados.map(linha).join('')}</tbody></table></div></details>` : ''}
     </div>`;
