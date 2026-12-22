@@ -145,7 +145,7 @@
         <!-- Menu do Perfil GESTOR e DIRETORIA (DIRETORIA SÓ ENXERGA, NÃO OPERA) -->
         <div id="nav-gestor" class="nav-abas hidden flex gap-2 text-xs font-bold">
           <button onclick="navegarGestor('budget')" id="btnGestorBudget" class="px-3 py-1.5 rounded bg-red-600 text-white">Orçamento & Budget</button>
-          <button onclick="navegarGestor('lancamento')" id="btnGestorLanc" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Lançar Gasto</button>
+          <button onclick="navegarGestor('compras')" id="btnGestorCompras" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">💳 Compras & Fluxo de Caixa</button>
           <button onclick="navegarGestor('pilares')" id="btnGestorPil" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Definição Orçamentária</button>
           <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Kanban Geral</button>
           <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚡ Ao vivo</button>
@@ -467,67 +467,6 @@
           </div>
         </section>
 
-        <!-- SUB-SEÇÃO: NOVO GASTO (EXCLUSIVO GESTOR) -->
-        <section id="gestor-secao-lancamento" class="hidden max-w-3xl mx-auto">
-          <div class="glass-card p-6 rounded-xl border border-neutral-200">
-            <h2 class="text-xl font-black text-neutral-900 mb-1">Novo Lançamento de Despesa</h2>
-            <p class="text-xs text-neutral-500 mb-4">Registro com validação e proteção de saldo.</p>
-
-            <form onsubmit="validarESalvarGasto(event)" class="space-y-4">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Data *</label>
-                  <input type="date" id="gastoData" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none">
-                </div>
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Valor (R$) *</label>
-                  <input type="number" step="0.01" min="0.01" id="gastoValor" placeholder="Ex: 8500.00" required class="w-full border border-neutral-300 rounded p-2 text-xs font-bold text-neutral-900 focus:ring-2 focus:ring-red-600 outline-none">
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Projeto *</label>
-                  <select id="gastoProjeto" onchange="atualizarSelectPilaresGasto()" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none"></select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Pilar *</label>
-                  <select id="gastoPilar" onchange="exibirSaldoDisponivelPilarGasto()" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none"></select>
-                  <div id="infoSaldoPilarGasto" class="text-xs text-neutral-500 mt-1 font-semibold"></div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Tipo de Gasto *</label>
-                  <select id="gastoTipo" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none"></select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Forma Pgto *</label>
-                  <select id="gastoFormaPgto" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none">
-                    <option value="Boleto Bancário">Boleto Bancário</option>
-                    <option value="Cartão Corporativo">Cartão Corporativo</option>
-                    <option value="PIX / Transferência">PIX / Transferência</option>
-                    <option value="Faturamento Direto">Faturamento Direto</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Fornecedor *</label>
-                <input type="text" id="gastoFornecedor" placeholder="Ex: Gráfica Alpha" required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none">
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold uppercase text-neutral-700 mb-1">Descrição *</label>
-                <textarea id="gastoDescricao" rows="2" placeholder="Descreva a finalidade..." required class="w-full border border-neutral-300 rounded p-2 text-xs focus:ring-2 focus:ring-red-600 outline-none"></textarea>
-              </div>
-
-              <button type="submit" class="w-full py-2 bg-red-600 text-white text-xs font-black uppercase rounded shadow">Gravar Despesa</button>
-            </form>
-          </div>
-        </section>
-
         <!-- SUB-SEÇÃO: DEFINIÇÃO ORÇAMENTÁRIA -->
         <section id="gestor-secao-pilares" class="hidden space-y-6">
           <div class="glass-card p-6 rounded-xl border border-neutral-200">
@@ -581,6 +520,8 @@
 
         <!-- SUB-SEÇÃO: RELATÓRIOS (GESTÃO E DIRETORIA) — conteúdo montado por relatorios.js -->
         <section id="gestor-secao-relatorios" class="hidden space-y-6"></section>
+        <!-- SUB-SEÇÃO: COMPRAS E FLUXO DE CAIXA (GESTÃO EDITA, DIRETORIA VISUALIZA) — compras.js -->
+        <section id="gestor-secao-compras" class="hidden space-y-6"></section>
         <section id="gestor-secao-aovivo" class="hidden space-y-4"></section>
 
       </div>
@@ -603,6 +544,7 @@
         <div id="detalheResumo" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs"></div>
         <p id="detalheDescricao" class="text-xs text-neutral-700 whitespace-pre-line"></p>
         <div id="detalheAcoes" class="flex flex-wrap gap-2"></div>
+        <div id="detalheArquivos"></div>
         <div id="detalheSubatividades"></div>
 
         <div>
@@ -834,26 +776,6 @@
     </div>
   </div>
 
-  <div id="modalEstouro" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-xl w-full p-6 shadow-2xl border-2 border-red-600">
-      <h3 class="text-lg font-black text-red-600 mb-2">Aviso de Estouro de Orçamento</h3>
-      <div class="bg-neutral-50 border p-3 rounded text-xs space-y-1 mb-3">
-        <p><strong>Projeto:</strong> <span id="modalEstouroProjeto"></span></p>
-        <p><strong>Pilar:</strong> <span id="modalEstouroPilar"></span></p>
-        <p><strong>Déficit Gerado:</strong> <span id="modalEstouroDeficit" class="text-red-700 font-bold"></span></p>
-      </div>
-      <div class="border p-3 rounded mb-3 bg-neutral-50">
-        <label class="block text-xs font-bold mb-1">Realocar de Pilar Doador:</label>
-        <select id="modalSelectOrigem" class="w-full border rounded p-1.5 text-xs mb-2"></select>
-        <button onclick="confirmarRealocacaoEGravar()" class="px-3 py-1.5 bg-black text-white rounded text-xs font-bold">Aprovar Realocação & Salvar</button>
-      </div>
-      <div class="border border-red-200 p-3 rounded mb-3 bg-red-50/50">
-        <button onclick="confirmarGastoComEstouro()" class="px-3 py-1.5 bg-red-600 text-white rounded text-xs font-bold">Assumir Déficit & Gravar com Estouro</button>
-      </div>
-      <div class="text-right"><button onclick="fecharModalEstouro()" class="text-xs text-neutral-500 font-bold">Cancelar</button></div>
-    </div>
-  </div>
-
   <!-- NOTIFICAÇÕES -->
   <div id="toast-area" class="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] space-y-2 sm:max-w-sm" aria-live="polite"></div>
 
@@ -872,7 +794,6 @@
     let usuarioLogado = null;
     let chartProjetosGestor = null;
     let chartCategoriasGestor = null;
-    let gastoPendenteEstouro = null;
     let equipeAtribuivel = [];
     let sessoes = [];
     let sessoesDisponiveis = false;
@@ -1039,6 +960,10 @@
       sessoes = linhasSessoes.map(s => ({ tarefaId: s.tarefa_id, colaboradorId: s.colaborador_id, inicio: s.inicio, fim: s.fim, encerramento: s.encerramento || null }));
       // KPIs dos projetos (gestão e diretoria) — kpis.js
       if (typeof kpiCarregar === 'function') await kpiCarregar();
+      // Links de arquivos das atividades — arquivos-atividade.js
+      if (typeof arqCarregar === 'function') await arqCarregar();
+      // Compras e parcelas (gestão e diretoria) — compras.js
+      if (typeof cmpCarregar === 'function') await cmpCarregar();
 
       usuarios = linhasUsuarios.map(u => ({ ...u, role: u.role === 'admin' ? 'gestor' : u.role }));
       const tipoPorId = new Map(linhasTipos.map(t => [t.id, t.nome]));
@@ -1369,35 +1294,30 @@
     // INTERFACE DO GESTOR E DIRETORIA
     function navegarGestor(aba) {
       document.getElementById('gestor-secao-budget').classList.add('hidden');
-      document.getElementById('gestor-secao-lancamento').classList.add('hidden');
       document.getElementById('gestor-secao-pilares').classList.add('hidden');
       document.getElementById('gestor-secao-equipe').classList.add('hidden');
       document.getElementById('gestor-secao-relatorios').classList.add('hidden');
       document.getElementById('gestor-secao-aovivo').classList.add('hidden');
+      document.getElementById('gestor-secao-compras').classList.add('hidden');
       document.getElementById('container-colaborador').classList.add('hidden');
+      document.getElementById('btnGestorCompras').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap";
       document.getElementById('btnGestorAoVivo').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap";
 
       document.getElementById('btnGestorBudget').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnGestorLanc').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
       document.getElementById('btnGestorPil').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
       document.getElementById('btnGestorKanban').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
       document.getElementById('btnGestorEquipe').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
       document.getElementById('btnGestorRelatorios').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
 
-      // Diretoria não acessa formulário de lançamento de gastos
-      if (usuarioLogado.role === 'diretoria') {
-        document.getElementById('btnGestorLanc').classList.add('hidden');
-      } else {
-        document.getElementById('btnGestorLanc').classList.remove('hidden');
-      }
 
       if (aba === 'budget') {
         document.getElementById('gestor-secao-budget').classList.remove('hidden');
         document.getElementById('btnGestorBudget').className = "px-3 py-1.5 rounded bg-red-600 text-white";
         setTimeout(() => renderizarGraficosGestor(), 50);
-      } else if (aba === 'lancamento') {
-        document.getElementById('gestor-secao-lancamento').classList.remove('hidden');
-        document.getElementById('btnGestorLanc').className = "px-3 py-1.5 rounded bg-red-600 text-white";
+      } else if (aba === 'compras') {
+        document.getElementById('gestor-secao-compras').classList.remove('hidden');
+        document.getElementById('btnGestorCompras').className = "px-3 py-1.5 rounded bg-red-600 text-white whitespace-nowrap";
+        cmpAbrir(); // compras.js
       } else if (aba === 'pilares') {
         document.getElementById('gestor-secao-pilares').classList.remove('hidden');
         document.getElementById('btnGestorPil').className = "px-3 py-1.5 rounded bg-red-600 text-white";
@@ -1665,6 +1585,7 @@
             ${t.status === 'Em Produção' && t.sessaoIniciadaEm ? `<span class="font-mono text-red-600 tabular-nums" title="Tempo desta sessão" data-cronometro="${t.sessaoIniciadaEm}">${fmtCronometro(t.sessaoIniciadaEm)}</span>` : ''}
           </div>
 
+          ${htmlChipArquivos(t)}
           ${acoes ? `<div class="mt-2 flex flex-wrap gap-1.5">${acoes}</div>` : ''}
 
           <div class="mt-2 pt-2 border-t border-neutral-100 flex justify-between items-center">
@@ -1762,24 +1683,6 @@
 
     // UTILS E AUXILIARES
     function popularSelects() {
-      const selGastoProj = document.getElementById('gastoProjeto');
-      selGastoProj.innerHTML = '<option value="">Selecione o Projeto...</option>';
-      projetos.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.nome;
-        selGastoProj.appendChild(opt);
-      });
-
-      const selTipo = document.getElementById('gastoTipo');
-      selTipo.innerHTML = '<option value="">Selecione o Tipo de Gasto...</option>';
-      tiposGasto.forEach(t => {
-        const opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = t.nome;
-        selTipo.appendChild(opt);
-      });
-
       const selTarPr = document.getElementById('novaTarProjeto');
       selTarPr.innerHTML = '<option value="">Selecione o Projeto...</option>';
       projetos.forEach(p => {
@@ -1948,7 +1851,6 @@
       popularSelects();
       document.getElementById('filtroProjetoKanban').value = filtroKanban;
       atualizarPilaresNovaTarefa();
-      atualizarSelectPilaresGasto();
 
       if (usuarioLogado.role !== 'colaborador') {
         renderizarPainelOrcamento();
@@ -1959,6 +1861,7 @@
         if (typeof kpiRenderizarAlerta === 'function') kpiRenderizarAlerta();
         // Relatórios abertos: atualiza com os dados novos
         if (!document.getElementById('gestor-secao-relatorios').classList.contains('hidden') && typeof relRenderizar === 'function') relRenderizar();
+        if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
         renderizarEstruturaPilares();
         renderizarTabelaUsuariosEquipe();
       }
@@ -2516,16 +2419,6 @@
       preencherSelectPilares('novaTarProjeto', 'novaTarPilar');
     }
 
-    function atualizarSelectPilaresGasto() {
-      preencherSelectPilares('gastoProjeto', 'gastoPilar');
-      document.getElementById('infoSaldoPilarGasto').textContent = "";
-    }
-
-    function exibirSaldoDisponivelPilarGasto() {
-      const { pilar } = buscarPilar(document.getElementById('gastoProjeto').value, document.getElementById('gastoPilar').value);
-      document.getElementById('infoSaldoPilarGasto').textContent = pilar ? `Saldo disponível: ${formatarMoeda(saldoDoPilar(pilar))}` : "";
-    }
-
     // ===== FLUXO DE EXECUÇÃO DAS ATIVIDADES =====
     // A Fazer → [Iniciar] → Em Produção → [Pausar | Enviar p/ aprovação | Concluir]
     // Em Pausa → [Retomar] → Em Produção · Aprovação → [Aprovar | Devolver] (gestão)
@@ -2720,7 +2613,10 @@
           { rotulo: 'Sim, enviar para aprovação', valor: 'aprovacao', estilo: 'ambar' }
         ]
       });
-      if (r.valor === 'aprovacao') await enviarParaAprovacao(id);
+      if (r.valor === 'aprovacao') {
+        if (!(await arqPedirAntesDaAprovacao(t))) return; // arquivos-atividade.js: pede o link do OneDrive
+        await enviarParaAprovacao(id);
+      }
       else if (r.valor === 'concluir') await executarAcaoTarefa('concluir_tarefa', { p_tarefa_id: id }, 'Atividade concluída.');
     }
 
@@ -2869,6 +2765,7 @@
       const mudarPrioridade = gestor && t.status !== 'Concluído' ? `<button type="button" onclick="alterarPrioridadeTarefa('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">Alterar prioridade</button>` : '';
       document.getElementById('detalheAcoes').innerHTML = acoes + transferir + mudarPrioridade + excluir;
       document.getElementById('detalheSubatividades').innerHTML = htmlSubatividadesDetalhe(t);
+      document.getElementById('detalheArquivos').innerHTML = htmlArquivosDetalhe(t);
       document.getElementById('detalheAcoes').classList.toggle('hidden', !acoes && !excluir);
 
       document.getElementById('formNovaAnotacao').classList.toggle('hidden', !(ehResponsavel(t) || gestor));
@@ -3393,108 +3290,6 @@
       });
     }
 
-    async function validarESalvarGasto(e) {
-      e.preventDefault();
-      if (!usuarioPodeGerir()) return;
-      const gasto = {
-        data: document.getElementById('gastoData').value,
-        projetoId: document.getElementById('gastoProjeto').value,
-        pilarId: document.getElementById('gastoPilar').value,
-        tipoId: document.getElementById('gastoTipo').value,
-        fornecedor: document.getElementById('gastoFornecedor').value.trim(),
-        formaPgto: document.getElementById('gastoFormaPgto').value,
-        descricao: document.getElementById('gastoDescricao').value.trim(),
-        valor: parseFloat(document.getElementById('gastoValor').value)
-      };
-
-      const { projeto, pilar } = buscarPilar(gasto.projetoId, gasto.pilarId);
-      if (!pilar) return;
-
-      const deficit = arredondar(gasto.valor - saldoDoPilar(pilar));
-      if (deficit <= 0) {
-        await comBotaoOcupado(e, () => gravarGasto(gasto));
-        return;
-      }
-
-      gastoPendenteEstouro = { gasto, deficit };
-      document.getElementById('modalEstouroProjeto').textContent = projeto.nome;
-      document.getElementById('modalEstouroPilar').textContent = pilar.nome;
-      document.getElementById('modalEstouroDeficit').textContent = formatarMoeda(deficit);
-
-      const selOrigem = document.getElementById('modalSelectOrigem');
-      selOrigem.innerHTML = "";
-      projetos.forEach(p => {
-        p.pilares.forEach(pil => {
-          const saldoDoador = saldoDoPilar(pil);
-          if (pil.id === pilar.id || saldoDoador < deficit) return;
-          const opt = document.createElement('option');
-          opt.value = `${p.id}|${pil.id}`;
-          opt.textContent = `${p.nome} / ${pil.nome} (saldo: ${formatarMoeda(saldoDoador)})`;
-          selOrigem.appendChild(opt);
-        });
-      });
-      if (selOrigem.options.length === 0) {
-        selOrigem.innerHTML = '<option value="">Nenhum pilar com saldo suficiente</option>';
-      }
-      document.getElementById('modalEstouro').classList.remove('hidden');
-    }
-
-    // Grava a despesa (e a realocação, se houver) numa única transação no banco
-    async function gravarGasto(gasto, realocacao = null) {
-      const { error } = await clienteSupabase.rpc('registrar_gasto', {
-        p_pilar_id: gasto.pilarId,
-        p_tipo_gasto_id: gasto.tipoId,
-        p_data: gasto.data,
-        p_valor: gasto.valor,
-        p_fornecedor: gasto.fornecedor,
-        p_forma_pagamento: gasto.formaPgto,
-        p_descricao: gasto.descricao,
-        p_pilar_doador_id: realocacao ? realocacao.pilarDoadorId : null,
-        p_valor_realocado: realocacao ? realocacao.valor : null,
-        p_justificativa: realocacao ? realocacao.justificativa : null
-      });
-      if (error) {
-        notificar(`Não foi possível gravar a despesa: ${mensagemErro(error)}`, 'erro');
-        return false;
-      }
-      document.querySelector('#gestor-secao-lancamento form').reset();
-      document.getElementById('infoSaldoPilarGasto').textContent = "";
-      await recarregarDados();
-      navegarGestor('budget');
-      notificar(realocacao ? 'Realocação aprovada e despesa gravada.' : 'Despesa gravada com sucesso!');
-      return true;
-    }
-
-    function fecharModalEstouro() {
-      gastoPendenteEstouro = null;
-      document.getElementById('modalEstouro').classList.add('hidden');
-    }
-
-    function confirmarGastoComEstouro() {
-      if (!gastoPendenteEstouro || !usuarioPodeGerir()) return;
-      const gasto = gastoPendenteEstouro.gasto;
-      fecharModalEstouro();
-      gravarGasto(gasto);
-    }
-
-    function confirmarRealocacaoEGravar() {
-      if (!gastoPendenteEstouro || !usuarioPodeGerir()) return;
-      const [origemProjetoId, origemPilarId] = document.getElementById('modalSelectOrigem').value.split('|');
-      const origem = buscarPilar(origemProjetoId, origemPilarId);
-      if (!origem.pilar) {
-        notificar("Selecione um pilar doador com saldo suficiente.", 'erro');
-        return;
-      }
-
-      const { gasto, deficit } = gastoPendenteEstouro;
-      fecharModalEstouro();
-      gravarGasto(gasto, {
-        pilarDoadorId: origemPilarId,
-        valor: deficit,
-        justificativa: `Cobertura de despesa: ${gasto.fornecedor} - ${gasto.descricao}`
-      });
-    }
-
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
   <script src="kpis.js"></script>
@@ -3504,7 +3299,9 @@
   <script src="transferencia-lote.js"></script>
   <script src="kanban-filtros.js"></script>
   <script src="subatividades.js"></script>
+  <script src="arquivos-atividade.js"></script>
   <script src="painel-ao-vivo.js"></script>
+  <script src="compras.js"></script>
   <script src="tempo-real.js"></script>
 </body>
 </html>
