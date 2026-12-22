@@ -34,9 +34,10 @@ function tlGarantirModal() {
         </span>
       </div>
       <div id="tlLista" class="flex-1 min-h-[120px] overflow-y-auto custom-scrollbar divide-y divide-neutral-100"></div>
-      <form onsubmit="tlTransferir(event)" class="p-4 border-t border-neutral-200 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+      <form onsubmit="tlTransferir(event)" class="p-4 border-t border-neutral-200 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
         <div><label for="tlNovo" class="${rotulo}">Novo responsável *</label><select id="tlNovo" required class="${campo}"></select></div>
-        <div><label for="tlMotivo" class="${rotulo}">Motivo *</label><input id="tlMotivo" required maxlength="500" placeholder="Ex: distribuição do calendário" class="${campo}"></div>
+        <div><label for="tlMotivo" class="${rotulo}">Motivo *</label><select id="tlMotivo" required class="${campo}"></select></div>
+        <div><label for="tlObs" class="${rotulo}">Observação</label><input id="tlObs" maxlength="1000" placeholder="Opcional" class="${campo}"></div>
         <button id="tlEnviar" type="submit" class="py-2 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-black">Transferir</button>
       </form>
     </div>
@@ -62,7 +63,7 @@ function tlAoMudarProjeto() {
 }
 
 function abrirTransferenciaLote() {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('atividades.transferir')) return;
   tlGarantirModal();
   tlMarcadas.clear();
   const abertas = tlAbertas();
@@ -79,7 +80,9 @@ function abrirTransferenciaLote() {
   tlPreencher('tlNovo', [{ valor: '', rotulo: 'Selecione...' },
     ...equipeAtribuivel.map(u => ({ valor: u.id, rotulo: `${u.nome}${u.id === usuarioLogado.id ? ' (você)' : ''}` }))], '');
   document.getElementById('tlBusca').value = '';
-  document.getElementById('tlMotivo').value = '';
+  // Motivos do cadastro (Admin → Cadastros)
+  tlPreencher('tlMotivo', [{ valor: '', rotulo: 'Selecione o motivo...' }, ...cadNomes('motivo_transferencia').map(n => ({ valor: n, rotulo: n }))], '');
+  document.getElementById('tlObs').value = '';
   tlRenderizar();
   document.getElementById('modalTransfLote').classList.remove('hidden');
 }
@@ -146,11 +149,12 @@ function tlLimpar() {
 
 async function tlTransferir(e) {
   e.preventDefault();
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('atividades.transferir')) return;
   if (tlMarcadas.size === 0) { notificar('Marque ao menos uma atividade.', 'erro'); return; }
   const para = tlValor('tlNovo');
-  const motivo = tlValor('tlMotivo').trim();
-  if (!para || !motivo) { notificar('Escolha o novo responsável e informe o motivo.', 'erro'); return; }
+  const motivo = tlValor('tlMotivo');
+  const observacao = tlValor('tlObs').trim();
+  if (!para || !motivo) { notificar('Escolha o novo responsável e o motivo.', 'erro'); return; }
   const marcadas = tarefas.filter(t => tlMarcadas.has(t.id));
   const jaDele = marcadas.filter(t => t.colaboradorId === para).length;
   const emProducao = marcadas.filter(t => t.status === 'Em Produção' && t.colaboradorId !== para).length;
@@ -163,7 +167,7 @@ async function tlTransferir(e) {
   });
   if (r.valor !== 'ok') return;
   await comBotaoOcupado(e, async () => {
-    const { data, error } = await clienteSupabase.rpc('transferir_tarefas_lote', { p_ids: [...tlMarcadas], p_para: para, p_motivo: motivo });
+    const { data, error } = await clienteSupabase.rpc('transferir_tarefas_lote', { p_ids: [...tlMarcadas], p_para: para, p_motivo: motivo, p_observacao: observacao || null });
     if (error) { notificar(`Não foi possível transferir: ${mensagemErro(error)}`, 'erro'); return; }
     tlFechar();
     notificar(`${data} atividade(s) transferida(s) para ${nomeUsuario(para)}.`);
