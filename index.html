@@ -134,24 +134,18 @@
     <nav class="bg-neutral-900 text-neutral-300 border-b border-neutral-800">
       <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap justify-between items-center gap-2">
         
-        <!-- Menu do Perfil COLABORADOR -->
-        <div id="nav-colaborador" class="nav-abas hidden flex gap-2 text-xs font-bold">
-          <button onclick="navegarColaborador('dashboard')" id="btnColabDash" class="px-3 py-1.5 rounded bg-red-600 text-white">1. Minhas Atividades</button>
-          <button onclick="navegarColaborador('kanban')" id="btnColabKanban" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">2. Quadro Kanban</button>
-          <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">3. Meu desempenho</button>
-          <button onclick="abrirModalNovaTarefa()" class="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white">+ Criar Atividade</button>
-        </div>
-
-        <!-- Menu do Perfil GESTOR e DIRETORIA (DIRETORIA SÓ ENXERGA, NÃO OPERA) -->
-        <div id="nav-gestor" class="nav-abas hidden flex gap-2 text-xs font-bold">
-          <button onclick="navegarGestor('budget')" id="btnGestorBudget" class="px-3 py-1.5 rounded bg-red-600 text-white">Orçamento & Budget</button>
-          <button onclick="navegarGestor('compras')" id="btnGestorCompras" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">💳 Compras & Fluxo de Caixa</button>
-          <button onclick="navegarGestor('pilares')" id="btnGestorPil" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Definição Orçamentária</button>
-          <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Kanban Geral</button>
-          <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚡ Ao vivo</button>
-          <button onclick="navegarGestor('equipe')" id="btnGestorEquipe" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">Gestão de Equipe<span id="badgeSolicitacoes" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black"></span></button>
-          <button onclick="navegarGestor('relatorios')" id="btnGestorRelatorios" class="px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400">📊 Relatórios</button>
-          <button onclick="abrirModalNovaTarefa()" id="btnGestorCriarTarefa" class="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white">+ Atribuir Tarefa</button>
+        <!-- Menu único: cada aba aparece conforme as permissões do grupo do usuário -->
+        <div id="nav-principal" class="nav-abas hidden flex gap-2 text-xs font-bold">
+          <button onclick="navegarColaborador('dashboard')" id="btnColabDash" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Minhas Atividades</button>
+          <button onclick="navegarGestor('budget')" id="btnGestorBudget" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Orçamento & Budget</button>
+          <button onclick="navegarGestor('compras')" id="btnGestorCompras" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">💳 Compras & Fluxo de Caixa</button>
+          <button onclick="navegarGestor('pilares')" id="btnGestorPil" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Definição Orçamentária</button>
+          <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Kanban</button>
+          <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Meu desempenho</button>
+          <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚡ Ao vivo</button>
+          <button onclick="navegarGestor('relatorios')" id="btnGestorRelatorios" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">📊 Relatórios</button>
+          <button onclick="navegarGestor('admin')" id="btnGestorAdmin" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚙ Admin & Configuração<span id="badgeSolicitacoes" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black"></span></button>
+          <button onclick="abrirModalNovaTarefa()" id="btnNovaAtividade" class="hidden px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white whitespace-nowrap">+ Nova Atividade</button>
         </div>
 
         <!-- Tag do Perfil Ativo -->
@@ -476,47 +470,11 @@
             </div>
             <div id="lista-projetos-pilares" class="space-y-4"></div>
           </div>
-          <div class="glass-card p-6 rounded-xl border border-neutral-200">
-            <div class="border-b border-neutral-200 pb-3 mb-4">
-              <h2 class="text-lg font-black text-neutral-900">Tipos de Gasto</h2>
-              <p class="text-xs text-neutral-500">Opções disponíveis ao lançar um gasto.</p>
-            </div>
-            <form id="formNovoTipoGasto" onsubmit="adicionarTipoGasto(event)" class="hidden flex flex-wrap gap-2 mb-4">
-              <label for="novoTipoGastoNome" class="sr-only">Nome do novo tipo de gasto</label>
-              <input id="novoTipoGastoNome" type="text" required maxlength="120" placeholder="Nome do novo tipo de gasto" class="flex-1 min-w-0 basis-48 border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600">
-              <button type="submit" class="px-4 py-2 bg-black text-white rounded text-xs font-bold">+ Adicionar</button>
-            </form>
-            <div id="lista-tipos-gasto" class="flex flex-wrap gap-2"></div>
-          </div>
+          <p class="text-[11px] text-neutral-500">Tipos de gasto, formas de pagamento e os demais cadastros ficam em <strong>⚙ Admin & Configuração → Cadastros</strong>.</p>
         </section>
 
-        <!-- SUB-SEÇÃO: GESTÃO DE EQUIPE (EXCLUSIVO GESTOR) -->
-        <section id="gestor-secao-equipe" class="hidden space-y-6">
-          <div id="equipe-solicitacoes"></div>
-          <div class="glass-card p-6 rounded-xl border border-neutral-200">
-            <div class="border-b border-neutral-200 pb-3 mb-4">
-              <h2 class="text-lg font-black text-neutral-900">Membros da Equipe & Acessos</h2>
-              <p class="text-xs text-neutral-500">Novos membros entram pelo link "Solicite seu acesso", na tela de login, e aparecem aqui para aprovação.</p>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs text-neutral-600">
-                <thead class="bg-neutral-100 text-neutral-800 uppercase font-black">
-                  <tr>
-                    <th class="p-3">Nome</th>
-                    <th class="p-3">E-mail</th>
-                    <th class="p-3">Cargo</th>
-                    <th class="p-3">Contrato</th>
-                    <th class="p-3">Perfil</th>
-                    <th class="p-3">Status</th>
-                    <th class="p-3 text-center">Atividades em aberto</th>
-                    <th class="p-3 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody id="tabela-usuarios-equipe" class="divide-y divide-neutral-200 font-medium"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+        <!-- SUB-SEÇÃO: ADMIN & CONFIGURAÇÃO (usuários, grupos e permissões, cadastros, auditoria) — admin.js -->
+        <section id="gestor-secao-admin" class="hidden space-y-6"></section>
 
         <!-- SUB-SEÇÃO: RELATÓRIOS (GESTÃO E DIRETORIA) — conteúdo montado por relatorios.js -->
         <section id="gestor-secao-relatorios" class="hidden space-y-6"></section>
@@ -574,7 +532,9 @@
         <input type="hidden" id="pausaTarefaId">
         <div>
           <label for="pausaMotivo" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Motivo da pausa *</label>
-          <textarea id="pausaMotivo" rows="2" maxlength="4000" required placeholder="Ex: aguardando retorno do fornecedor" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></textarea>
+          <select id="pausaMotivo" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
+          <label for="pausaObs" class="block text-[11px] font-bold text-neutral-600 mt-2 mb-1">Observação <span class="font-medium text-neutral-400">(opcional)</span></label>
+          <textarea id="pausaObs" rows="2" maxlength="1000" placeholder="Detalhe, se quiser" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></textarea>
         </div>
 
         <fieldset id="pausaBlocoProxima" class="space-y-2">
@@ -589,7 +549,9 @@
           </div>
           <div id="pausaCampoSemProxima" class="hidden">
             <label for="pausaMotivoSemProxima" class="block text-xs font-bold text-neutral-700 mb-1">Por que não vai iniciar outra atividade agora? *</label>
-            <textarea id="pausaMotivoSemProxima" rows="2" maxlength="4000" placeholder="Ex: reunião com a gestão, fim do expediente, almoço" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></textarea>
+            <select id="pausaMotivoSemProxima" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
+            <label for="pausaObsSemProxima" class="block text-[11px] font-bold text-neutral-600 mt-2 mb-1">Observação <span class="font-medium text-neutral-400">(opcional)</span></label>
+            <textarea id="pausaObsSemProxima" rows="2" maxlength="1000" placeholder="Detalhe, se quiser" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></textarea>
           </div>
         </fieldset>
         <p id="pausaSemOpcoes" class="hidden text-[11px] text-neutral-500">Não há outras atividades a fazer ou em pausa para este responsável.</p>
@@ -610,6 +572,10 @@
       <div id="dialogoBlocoSelecao" class="hidden mb-4">
         <label id="dialogoRotuloSelecao" for="dialogoSelecao" class="block text-xs font-bold uppercase text-neutral-700 mb-1"></label>
         <select id="dialogoSelecao" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
+      </div>
+      <div id="dialogoBlocoMotivo" class="hidden mb-4">
+        <label id="dialogoRotuloMotivo" for="dialogoMotivo" class="block text-xs font-bold uppercase text-neutral-700 mb-1"></label>
+        <select id="dialogoMotivo" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
       </div>
       <div id="dialogoBlocoTexto" class="hidden mb-4">
         <label id="dialogoRotuloTexto" for="dialogoTexto" class="block text-xs font-bold uppercase text-neutral-700 mb-1"></label>
@@ -661,12 +627,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="novaTarPrioridade" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Prioridade *</label>
-            <select id="novaTarPrioridade" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600">
-              <option value="Baixa">Baixa</option>
-              <option value="Média" selected>Média</option>
-              <option value="Alta">Alta</option>
-              <option value="Urgente">Urgente</option>
-            </select>
+            <select id="novaTarPrioridade" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
           </div>
           <div id="novaTarBlocoHoras">
             <label for="novaTarHorasPrevistas" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Tempo estimado (h) *</label>
@@ -751,7 +712,7 @@
         <div><label class="block text-xs font-bold text-neutral-700 mb-1">E-mail *</label><input type="email" id="solEmail" autocomplete="email" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none"></div>
         <div><label class="block text-xs font-bold text-neutral-700 mb-1">Senha * <span class="font-medium text-neutral-400">(mínimo 8 caracteres)</span></label><input type="password" id="solSenha" minlength="8" autocomplete="new-password" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none"></div>
         <div><label class="block text-xs font-bold text-neutral-700 mb-1">Confirme a Senha *</label><input type="password" id="solSenhaConfirma" minlength="8" autocomplete="new-password" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none"></div>
-        <div><label class="block text-xs font-bold text-neutral-700 mb-1">Cargo *</label><input type="text" id="solCargo" maxlength="200" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none"></div>
+        <div><label for="solCargo" class="block text-xs font-bold text-neutral-700 mb-1">Cargo *</label><select id="solCargo" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none font-semibold"><option value="">Carregando cargos...</option></select></div>
         <div>
           <label class="block text-xs font-bold text-neutral-700 mb-1">Modelo de Contratação *</label>
           <select id="solContrato" required class="w-full border border-neutral-300 rounded p-2.5 text-xs outline-none font-semibold">
@@ -799,6 +760,25 @@
     let sessoesDisponiveis = false;
     let nomesEquipe = new Map();
 
+    // ===== PERMISSÕES (vêm do grupo do usuário; o banco aplica as mesmas regras) =====
+    let permissoes = new Set();
+    let ehAdministrador = false;
+    let grupoLogado = '';
+    const pode = chave => ehAdministrador || permissoes.has(chave);
+    const podeAlgum = (...chaves) => chaves.some(pode);
+    function exigirPermissao(chave, mensagem = 'Seu grupo não tem permissão para esta ação.') {
+      if (pode(chave)) return true;
+      notificar(mensagem, 'erro');
+      return false;
+    }
+    // Atividade de outra pessoa? (a própria = sou o responsável)
+    const ehDeTerceiro = t => !usuarioLogado || t.colaboradorId !== usuarioLogado.id;
+    const podeAlterarTarefa = t => t.status !== 'Concluído' && pode(ehDeTerceiro(t) ? 'atividades_equipe.alterar' : 'atividades_proprias.alterar');
+    const podeExcluirTarefa = t => pode(ehDeTerceiro(t) ? 'atividades_equipe.excluir' : 'atividades_proprias.excluir')
+      && (typeof subsDe !== 'function' || subsDe(t.id).every(s => !ehDeTerceiro(s)) || pode('atividades_equipe.excluir'));
+    const podeCriarAtividade = () => podeAlgum('atividades_proprias.inserir', 'atividades_equipe.inserir');
+    const veHorasPrevistas = () => pode('atividades.ver_horas_previstas');
+
     // ===== HORAS POR QUEM EXECUTOU =====
     // As horas de uma atividade pertencem a quem trabalhou em cada sessão, não ao responsável atual.
     // Ex.: Rayane trabalhou 3h e a atividade foi transferida para Natália → 3h ficam com Rayane.
@@ -832,12 +812,18 @@
       { valor: 'Aprovação', rotulo: 'Em Aprovação', cor: '#f59e0b', coluna: 'aprovacao' },
       { valor: 'Concluído', rotulo: 'Concluído', cor: '#10b981', coluna: 'concluido' }
     ];
-    const CORES_PRIORIDADE = {
-      'Baixa': 'bg-neutral-200 text-neutral-700',
-      'Média': 'bg-amber-100 text-amber-800',
+    // Prioridades: o cadastro (admin.js) substitui estes valores ao carregar
+    let CORES_PRIORIDADE = {
+      'Urgente': 'bg-red-600 text-white',
       'Alta': 'bg-orange-200 text-orange-900',
-      'Urgente': 'bg-red-600 text-white'
+      'Média': 'bg-amber-100 text-amber-800',
+      'Baixa': 'bg-neutral-200 text-neutral-700'
     };
+    // Prioridade sugerida em novas atividades: "Média" ou, se renomeada, a do meio da lista
+    function prioridadePadrao() {
+      const nomes = Object.keys(CORES_PRIORIDADE);
+      return nomes.includes('Média') ? 'Média' : (nomes[Math.floor((nomes.length - 1) / 2)] || '');
+    }
 
     function rotuloStatus(valor) {
       const s = STATUS_TAREFA.find(x => x.valor === valor);
@@ -865,9 +851,9 @@
       if (error.code === '23505') return 'Já existe um registro com esse nome ou e-mail.';
       if (error.code === '23503') return 'Projeto, pilar ou responsável não encontrado.';
       if (error.code === '23514') return `Valor não aceito pelo banco (${msg}).`;
-      if (/row-level security|permission denied/i.test(msg)) return 'Seu perfil não tem permissão para esta gravação.';
+      if (/row-level security|permission denied/i.test(msg)) return 'Seu grupo não tem permissão para esta gravação.';
       if (error.code === 'PGRST202' || error.code === '42P01' || error.code === 'PGRST205' || /could not find the (function|table)/i.test(msg)) {
-        return 'O banco ainda não foi atualizado para esta função. Execute a migração 20261108_fluxo_execucao_anotacoes.sql no SQL Editor do Supabase.';
+        return 'O banco ainda não foi atualizado para esta função. Execute as migrações pendentes (pasta supabase/migrations) no SQL Editor do Supabase.';
       }
       return msg;
     }
@@ -892,7 +878,7 @@
         notificar(`Gravado, mas não foi possível atualizar a tela: ${mensagemErro(erro)}`, 'erro');
       }
       atualizarTodaAplicacao();
-      if (usuarioLogado.role === 'colaborador' && !document.getElementById('colab-tela-dashboard').classList.contains('hidden')) {
+      if (!document.getElementById('colab-tela-dashboard').classList.contains('hidden')) {
         renderizarDashboardColaborador();
       }
       renderizarKanbanGeral();
@@ -934,29 +920,27 @@
 
     async function carregarDadosAplicacao() {
       
-      const podeVerFinanceiro = usuarioLogado.role !== 'colaborador';
-      const podeAtribuirTarefas = usuarioLogado.role !== 'diretoria';
+      // O que cada grupo enxerga é definido pelas permissões (o banco aplica as mesmas regras via RLS)
+      const podeVerFinanceiro = podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver', 'relatorios.ver');
+      const podeVerRealocacoes = podeAlgum('orcamento.ver', 'compras.ver', 'relatorios.ver');
+      const rpcLista = (nome) => clienteSupabase.rpc(nome).then(({ data, error }) => { if (error) throw error; return data || []; });
       const [linhasUsuarios, linhasProjetos, linhasPilares, linhasGastos, linhasRealocacoes, linhasTarefas, linhasTipos, linhasEquipe, linhasSessoes] = await Promise.all([
-        consultarTabela('usuarios'),
+        rpcLista('listar_usuarios'),
         consultarTabela('projetos'),
         podeVerFinanceiro ? consultarTabela('pilares_investimento') : consultarTabela('pilares_publicos'),
         podeVerFinanceiro ? consultarTabela('lancamentos_gastos') : Promise.resolve([]),
-        podeVerFinanceiro ? consultarTabela('realocacoes_orcamento') : Promise.resolve([]),
+        podeVerRealocacoes ? consultarTabela('realocacoes_orcamento') : Promise.resolve([]),
         consultarTabela('tarefas'),
-        podeVerFinanceiro ? consultarTabela('tipos_gasto') : Promise.resolve([]),
-        podeAtribuirTarefas
-          ? clienteSupabase.rpc('listar_equipe_atribuivel').then(({ data, error }) => { if (error) throw error; return data || []; })
-          : Promise.resolve([]),
+        consultarTabela('tipos_gasto'),
+        rpcLista('listar_equipe_atribuivel'),
         // Sessões de trabalho: base para atribuir horas a quem executou (mesmo após transferência)
         clienteSupabase.from('tarefa_sessoes').select('tarefa_id,colaborador_id,inicio,fim,encerramento')
           .then(({ data, error }) => { sessoesDisponiveis = !error; return error ? [] : (data || []); })
       ]);
       equipeAtribuivel = linhasEquipe;
-      // Colaborador só lê o próprio cadastro: os nomes de quem divide o job vêm desta função
-      if (usuarioLogado.role === 'colaborador') {
-        const { data: nomes } = await clienteSupabase.rpc('nomes_da_equipe');
-        nomesEquipe = new Map((nomes || []).map(u => [u.id, u.nome]));
-      }
+      nomesEquipe = new Map(linhasUsuarios.map(u => [u.id, u.nome]));
+      // Cadastros (motivos, prioridades, cargos, formas de pagamento) — admin.js
+      if (typeof admCarregarCadastros === 'function') await admCarregarCadastros();
       sessoes = linhasSessoes.map(s => ({ tarefaId: s.tarefa_id, colaboradorId: s.colaborador_id, inicio: s.inicio, fim: s.fim, encerramento: s.encerramento || null }));
       // KPIs dos projetos (gestão e diretoria) — kpis.js
       if (typeof kpiCarregar === 'function') await kpiCarregar();
@@ -965,7 +949,13 @@
       // Compras e parcelas (gestão e diretoria) — compras.js
       if (typeof cmpCarregar === 'function') await cmpCarregar();
 
-      usuarios = linhasUsuarios.map(u => ({ ...u, role: u.role === 'admin' ? 'gestor' : u.role }));
+      usuarios = linhasUsuarios.map(u => ({
+        ...u,
+        grupoId: u.grupo_id || null,
+        grupoNome: u.grupo_nome || '',
+        administrador: !!u.administrador,
+        recebeAtividades: !!u.recebe_atividades
+      }));
       const tipoPorId = new Map(linhasTipos.map(t => [t.id, t.nome]));
       projetos = linhasProjetos.map(p => ({
         id: p.id,
@@ -1113,7 +1103,19 @@
         return;
       }
 
-      usuarioLogado = { ...perfil, role: perfil.role === 'admin' ? 'gestor' : perfil.role };
+      // Permissões do grupo do usuário
+      const { data: perms, error: erroPerms } = await clienteSupabase.rpc('minhas_permissoes');
+      if (erroPerms || !perms || !perms.grupo_id) {
+        await clienteSupabase.auth.signOut();
+        alert(erroPerms ? `Não foi possível carregar as permissões: ${mensagemErro(erroPerms)}` : 'Seu usuário não está em nenhum grupo de acesso. Fale com a administração.');
+        telaLogin.classList.remove('hidden');
+        appPrincipal.classList.add('hidden');
+        return;
+      }
+      permissoes = new Set(perms.permissoes || []);
+      ehAdministrador = !!perms.administrador;
+      grupoLogado = perms.grupo || '';
+      usuarioLogado = { ...perfil, grupoId: perms.grupo_id, grupoNome: grupoLogado, administrador: ehAdministrador };
       try {
         await carregarDadosAplicacao();
       } catch (erro) {
@@ -1197,6 +1199,9 @@
       await notifAoSair();
       await clienteSupabase.auth.signOut();
       usuarioLogado = null;
+      permissoes = new Set();
+      ehAdministrador = false;
+      grupoLogado = '';
       usuarios = [];
       projetos = [];
       gastos = [];
@@ -1205,82 +1210,77 @@
       verificarSessao();
     }
 
-    // REGRA DE PERFIS CORRIGIDA (GESTOR, DIRETORIA E COLABORADOR)
+    // MENU E ABAS: cada botão aparece conforme as permissões do grupo
+    const ABAS_MENU = {
+      dashboard: 'btnColabDash', budget: 'btnGestorBudget', compras: 'btnGestorCompras', pilares: 'btnGestorPil',
+      kanban_geral: 'btnGestorKanban', meu_desempenho: 'btnColabAoVivo', aovivo: 'btnGestorAoVivo',
+      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin'
+    };
+    function abaPermitida(aba) {
+      switch (aba) {
+        case 'dashboard': return pode('atividades_proprias.ver') && pode('atividades.receber');
+        case 'meu_desempenho': return pode('atividades_proprias.ver') && pode('atividades.receber') && !pode('painel_aovivo.ver');
+        case 'kanban_geral': return podeAlgum('atividades_proprias.ver', 'atividades_equipe.ver');
+        case 'budget': return pode('orcamento.ver');
+        case 'compras': return pode('compras.ver');
+        case 'pilares': return pode('projetos.ver');
+        case 'aovivo': return pode('painel_aovivo.ver');
+        case 'relatorios': return pode('relatorios.ver');
+        case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver')
+          || [...permissoes].some(c => c.startsWith('cad_') && c.endsWith('.ver')) || ehAdministrador;
+        default: return false;
+      }
+    }
+
     function aplicarRegrasPerfil() {
       document.getElementById('labelUsuarioNome').textContent = usuarioLogado.nome;
       document.getElementById('labelUsuarioCargo').textContent = usuarioLogado.cargo;
 
-      const navColab = document.getElementById('nav-colaborador');
-      const navGestor = document.getElementById('nav-gestor');
-
-      const contColab = document.getElementById('container-colaborador');
-      const contGestao = document.getElementById('container-gestao-diretoria');
       const tagBadge = document.getElementById('tagPerfilBadge');
+      tagBadge.textContent = grupoLogado || 'Sem grupo';
+      tagBadge.className = ehAdministrador ? 'text-red-600 font-black uppercase' : 'text-neutral-300 font-black uppercase';
+      document.getElementById('subtituloPerfilHeader').textContent = pode('orcamento.ver')
+        ? 'Gestão Operacional e Orçamentária'
+        : (pode('atividades.receber') ? 'Portal do Colaborador' : 'Acompanhamento Executivo');
 
-      // Reset de visibilidade
-      navColab.classList.add('hidden');
-      navGestor.classList.add('hidden');
-      contColab.classList.add('hidden');
-      contGestao.classList.add('hidden');
+      document.getElementById('nav-principal').classList.remove('hidden');
+      Object.entries(ABAS_MENU).forEach(([aba, id]) => document.getElementById(id).classList.toggle('hidden', !abaPermitida(aba)));
+      document.getElementById('btnNovaAtividade').classList.toggle('hidden', !podeCriarAtividade());
+      const btnProjeto = document.getElementById('btnGestorCriarProjeto');
+      if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
 
-      if (usuarioLogado.role === 'colaborador') {
-        tagBadge.textContent = "Colaborador";
-        tagBadge.className = "text-neutral-300 font-bold uppercase";
-        document.getElementById('subtituloPerfilHeader').textContent = "Portal do Colaborador";
-        navColab.classList.remove('hidden');
-        contColab.classList.remove('hidden');
-        navegarColaborador('dashboard');
-      } else if (usuarioLogado.role === 'gestor') {
-        tagBadge.textContent = "Gestor Geral";
-        tagBadge.className = "text-red-600 font-black uppercase";
-        document.getElementById('subtituloPerfilHeader').textContent = "Gestão Operacional e Orçamentária";
-        navGestor.classList.remove('hidden');
-        contGestao.classList.remove('hidden');
-        
-        // Habilita as ações de edição
-        document.getElementById('btnGestorCriarTarefa').classList.remove('hidden');
-        document.getElementById('btnGestorCriarProjeto').classList.remove('hidden');
-        navegarGestor('budget');
-      } else if (usuarioLogado.role === 'diretoria') {
-        tagBadge.textContent = "Diretoria (Apenas Visualização)";
-        tagBadge.className = "text-emerald-500 font-black uppercase";
-        document.getElementById('subtituloPerfilHeader').textContent = "Acompanhamento Executivo";
-        navGestor.classList.remove('hidden');
-        contGestao.classList.remove('hidden');
-        
-        // Oculta os botões de edição para a diretoria, mantendo apenas a leitura das abas
-        document.getElementById('btnGestorCriarTarefa').classList.add('hidden');
-        document.getElementById('btnGestorCriarProjeto').classList.add('hidden');
-        navegarGestor('budget');
+      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
+      if (inicial) navegarGestor(inicial);
+      else {
+        document.getElementById('container-colaborador').classList.add('hidden');
+        document.getElementById('container-gestao-diretoria').classList.add('hidden');
+        notificar('Seu grupo ainda não tem acesso a nenhuma tela. Fale com a administração.', 'erro');
       }
-
       atualizarTodaAplicacao();
     }
 
-    // INTERFACE DO COLABORADOR
+    // Esconde todas as telas e desmarca os botões do menu
+    function resetarTelas() {
+      ['colab-tela-dashboard', 'colab-tela-kanban', 'colab-tela-aovivo', 'container-colaborador', 'container-gestao-diretoria',
+        'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.querySelectorAll('#nav-principal button[data-aba]').forEach(b => {
+        b.classList.remove('bg-red-600', 'text-white');
+        b.classList.add('hover:bg-neutral-800', 'text-neutral-400');
+      });
+    }
+    function marcarAba(id) {
+      const b = document.getElementById(id);
+      b.classList.remove('hover:bg-neutral-800', 'text-neutral-400');
+      b.classList.add('bg-red-600', 'text-white');
+      mostrarAbaAtiva('nav-principal');
+    }
+
+    // Telas do colaborador (mantidas para compatibilidade com os botões existentes)
     function navegarColaborador(tela) {
-      document.getElementById('colab-tela-dashboard').classList.add('hidden');
-      document.getElementById('colab-tela-kanban').classList.add('hidden');
-      document.getElementById('colab-tela-aovivo').classList.add('hidden');
-
-      document.getElementById('btnColabDash').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnColabKanban').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnColabAoVivo').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap";
-
-      if (tela === 'dashboard') {
-        document.getElementById('colab-tela-dashboard').classList.remove('hidden');
-        document.getElementById('btnColabDash').className = "px-3 py-1.5 rounded bg-red-600 text-white";
-        renderizarDashboardColaborador();
-      } else if (tela === 'aovivo') {
-        document.getElementById('colab-tela-aovivo').classList.remove('hidden');
-        document.getElementById('btnColabAoVivo').className = "px-3 py-1.5 rounded bg-red-600 text-white whitespace-nowrap";
-        pavAbrir(); // painel-ao-vivo.js
-      } else {
-        document.getElementById('colab-tela-kanban').classList.remove('hidden');
-        document.getElementById('btnColabKanban').className = "px-3 py-1.5 rounded bg-red-600 text-white";
-        renderizarKanbanGeral();
-      }
-      mostrarAbaAtiva('nav-colaborador');
+      if (tela === 'aovivo') return navegarGestor('meu_desempenho');
+      if (tela === 'kanban') return navegarGestor('kanban_geral');
+      return navegarGestor('dashboard');
     }
 
     // No celular o menu rola para o lado: mantém a aba ativa visível
@@ -1291,59 +1291,47 @@
       menu.scrollLeft = Math.max(0, ativa.offsetLeft - menu.offsetLeft - (menu.clientWidth - ativa.offsetWidth) / 2);
     }
 
-    // INTERFACE DO GESTOR E DIRETORIA
+    let abaAtual = '';
     function navegarGestor(aba) {
-      document.getElementById('gestor-secao-budget').classList.add('hidden');
-      document.getElementById('gestor-secao-pilares').classList.add('hidden');
-      document.getElementById('gestor-secao-equipe').classList.add('hidden');
-      document.getElementById('gestor-secao-relatorios').classList.add('hidden');
-      document.getElementById('gestor-secao-aovivo').classList.add('hidden');
-      document.getElementById('gestor-secao-compras').classList.add('hidden');
-      document.getElementById('container-colaborador').classList.add('hidden');
-      document.getElementById('btnGestorCompras').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap";
-      document.getElementById('btnGestorAoVivo').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap";
+      if (aba === 'kanban') aba = 'kanban_geral';
+      if (aba === 'equipe') aba = 'admin';
+      if (!abaPermitida(aba)) return;
+      abaAtual = aba;
+      resetarTelas();
+      const mostrar = id => document.getElementById(id).classList.remove('hidden');
+      const telaColaborador = aba === 'dashboard' || aba === 'kanban_geral' || aba === 'meu_desempenho';
+      mostrar(telaColaborador ? 'container-colaborador' : 'container-gestao-diretoria');
+      marcarAba(ABAS_MENU[aba]);
 
-      document.getElementById('btnGestorBudget').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnGestorPil').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnGestorKanban').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnGestorEquipe').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-      document.getElementById('btnGestorRelatorios').className = "px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400";
-
-
-      if (aba === 'budget') {
-        document.getElementById('gestor-secao-budget').classList.remove('hidden');
-        document.getElementById('btnGestorBudget').className = "px-3 py-1.5 rounded bg-red-600 text-white";
+      if (aba === 'dashboard') {
+        mostrar('colab-tela-dashboard');
+        renderizarDashboardColaborador();
+      } else if (aba === 'meu_desempenho') {
+        mostrar('colab-tela-aovivo');
+        pavAbrir('colaborador'); // painel-ao-vivo.js
+      } else if (aba === 'kanban_geral') {
+        mostrar('colab-tela-kanban');
+        renderizarKanbanGeral();
+      } else if (aba === 'budget') {
+        mostrar('gestor-secao-budget');
         setTimeout(() => renderizarGraficosGestor(), 50);
       } else if (aba === 'compras') {
-        document.getElementById('gestor-secao-compras').classList.remove('hidden');
-        document.getElementById('btnGestorCompras').className = "px-3 py-1.5 rounded bg-red-600 text-white whitespace-nowrap";
+        mostrar('gestor-secao-compras');
         cmpAbrir(); // compras.js
       } else if (aba === 'pilares') {
-        document.getElementById('gestor-secao-pilares').classList.remove('hidden');
-        document.getElementById('btnGestorPil').className = "px-3 py-1.5 rounded bg-red-600 text-white";
+        mostrar('gestor-secao-pilares');
         renderizarEstruturaPilares();
-      } else if (aba === 'kanban_geral') {
-        document.getElementById('container-colaborador').classList.remove('hidden');
-        document.getElementById('colab-tela-dashboard').classList.add('hidden');
-        document.getElementById('colab-tela-kanban').classList.remove('hidden');
-        document.getElementById('btnGestorKanban').className = "px-3 py-1.5 rounded bg-red-600 text-white";
-        renderizarKanbanGeral();
       } else if (aba === 'aovivo') {
-        document.getElementById('gestor-secao-aovivo').classList.remove('hidden');
-        document.getElementById('btnGestorAoVivo').className = "px-3 py-1.5 rounded bg-red-600 text-white whitespace-nowrap";
-        pavAbrir(); // painel-ao-vivo.js
-      } else if (aba === 'equipe') {
-        document.getElementById('gestor-secao-equipe').classList.remove('hidden');
-        document.getElementById('btnGestorEquipe').className = "px-3 py-1.5 rounded bg-red-600 text-white";
-        renderizarTabelaUsuariosEquipe();
+        mostrar('gestor-secao-aovivo');
+        pavAbrir('gestao'); // painel-ao-vivo.js
+      } else if (aba === 'admin') {
+        mostrar('gestor-secao-admin');
+        admAbrir(); // admin.js
       } else if (aba === 'relatorios') {
-        document.getElementById('gestor-secao-relatorios').classList.remove('hidden');
-        document.getElementById('btnGestorRelatorios').className = "px-3 py-1.5 rounded bg-red-600 text-white";
+        mostrar('gestor-secao-relatorios');
         relAbrir(); // relatorios.js
       }
-      mostrarAbaAtiva('nav-gestor');
     }
-
     // Término esperado: data e hora previstas ou, nas atividades antigas, o fim do dia do prazo
     function terminoEsperado(t) {
       if (t.previsaoTermino) return new Date(t.previsaoTermino);
@@ -1491,7 +1479,7 @@
       if (!atual) {
         const proximas = tarefas.filter(t => t.colaboradorId === usuarioLogado.id && (t.status === 'A Fazer' || t.status === 'Em Pausa')).length;
         // Gestão sem atividades próprias pendentes: não mostra nada
-        if (usuarioLogado.role !== 'colaborador' && proximas === 0) { alvo.innerHTML = ''; return; }
+        if (pode('atividades_equipe.ver') && proximas === 0) { alvo.innerHTML = ''; return; }
         alvo.innerHTML = `
           <div class="glass-card p-4 rounded-xl border border-dashed border-neutral-300 text-xs text-neutral-600 flex flex-wrap items-center justify-between gap-2">
             <span><strong class="text-neutral-900">Nenhuma atividade em produção agora.</strong> ${proximas ? `Você tem ${proximas} atividade(s) a fazer ou em pausa: use <strong>Iniciar</strong> ou <strong>Retomar</strong> para registrar o tempo.` : 'Crie uma atividade ou aguarde novas atribuições.'}</span>
@@ -1504,7 +1492,7 @@
           <div class="min-w-0">
             <p class="text-[10px] uppercase font-bold text-red-400 tracking-wider">Em produção agora · ${pr ? escaparHtml(pr.nome) : ''}</p>
             <button onclick="abrirDetalheTarefa('${atual.id}')" class="text-sm font-black text-left hover:underline">${escaparHtml(atual.titulo)}</button>
-            <p class="text-[11px] text-neutral-400">Total consumido: ${fmtHoras(atual.tempo_gasto)}${usuarioLogado.role === 'colaborador' ? '' : ` de ${fmtHoras(atual.tempo_estimado)} previstas`}</p>
+            <p class="text-[11px] text-neutral-400">Total consumido: ${fmtHoras(atual.tempo_gasto)}${veHorasPrevistas() ? ` de ${fmtHoras(atual.tempo_estimado)} previstas` : ''}</p>
           </div>
           <div class="flex items-center gap-4">
             <div class="text-right">
@@ -1519,12 +1507,12 @@
     function renderizarKanbanGeral() {
       STATUS_TAREFA.forEach(s => { document.getElementById(`coluna-k-${s.coluna}`).innerHTML = ""; });
 
-      document.getElementById('btnTransferirLote').classList.toggle('hidden', usuarioLogado.role !== 'gestor');
+      document.getElementById('btnTransferirLote').classList.toggle('hidden', !pode('atividades.transferir'));
       const filtroProj = document.getElementById('filtroProjetoKanban').value;
       let lista = tarefas;
 
       const blocoResp = document.getElementById('blocoFiltroResponsavelKanban');
-      if (usuarioLogado.role === 'colaborador') {
+      if (!pode('atividades_equipe.ver')) {
         blocoResp.classList.add('hidden');
         lista = lista.filter(t => t.colaboradorId === usuarioLogado.id);
       } else {
@@ -1556,8 +1544,13 @@
         const card = document.createElement('div');
         card.className = `p-3 rounded-lg border shadow-sm transition bg-white ${estaAtrasada ? 'border-red-500' : 'border-neutral-200'}`;
 
-        const botaoExcluir = usuarioLogado.role === 'gestor'
-          ? `<span class="flex items-center gap-2"><button onclick="transferirTarefa('${t.id}')" title="Transferir para outro responsável" class="px-2 py-0.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] text-violet-800 font-bold">⇄ Transferir</button><button onclick="excluirTarefaGestor('${t.id}')" class="text-[10px] text-red-600 font-bold hover:underline">Excluir</button></span>`
+        const botoesGestao = [
+          pode('atividades.transferir') && t.status !== 'Concluído' ? `<button onclick="transferirTarefa('${t.id}')" title="Transferir para outro responsável" class="px-2 py-0.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] text-violet-800 font-bold">⇄ Transferir</button>` : '',
+          podeAlterarTarefa(t) ? `<button onclick="abrirEdicaoTarefa('${t.id}')" title="Editar atividade" class="text-[10px] text-neutral-700 font-bold hover:underline">✎ Editar</button>` : '',
+          podeExcluirTarefa(t) ? `<button onclick="excluirTarefaGestor('${t.id}')" class="text-[10px] text-red-600 font-bold hover:underline">Excluir</button>` : ''
+        ].filter(Boolean).join('');
+        const botaoExcluir = botoesGestao
+          ? `<span class="flex items-center gap-2">${botoesGestao}</span>`
           : '';
         const prioridade = t.prioridade || 'Média';
         const acoes = botoesAcaoTarefa(t);
@@ -1600,42 +1593,13 @@
         }
       });
 
-      kfFinalizar(usuarioLogado.role === 'colaborador' ? tarefas.filter(t => t.colaboradorId === usuarioLogado.id).length : tarefas.length);
+      kfFinalizar(!pode('atividades_equipe.ver') ? tarefas.filter(t => t.colaboradorId === usuarioLogado.id).length : tarefas.length);
     }
 
-    // OPERAÇÕES DO GESTOR
+    // Gestão de usuários: fica na aba Admin & Configuração (admin.js)
     function renderizarTabelaUsuariosEquipe() {
-      const tb = document.getElementById('tabela-usuarios-equipe');
-      tb.innerHTML = "";
-      const gestor = usuarioLogado.role === 'gestor';
+      if (typeof admRenderizar === 'function') admRenderizar();
       renderizarSolicitacoesAcesso();
-      usuarios.filter(u => !u.solicitacao_pendente).forEach(u => {
-        const abertas = tarefas.filter(t => t.colaboradorId === u.id && t.status !== 'Concluído').length;
-        const acoes = [
-          gestor && u.auth_uid
-            ? `<button onclick="abrirResetSenha('${u.id}')" class="px-2 py-1 border border-neutral-300 rounded text-[11px] font-bold text-neutral-800 hover:bg-neutral-100">🔑 Redefinir senha</button>`
-            : (gestor ? '<span class="text-neutral-400 text-[10px]" title="A pessoa precisa usar Solicite seu acesso para criar o login">Sem login</span>' : ''),
-          gestor && abertas > 0
-            ? `<button onclick="transferirAtividadesUsuario('${u.id}')" class="px-2 py-1 border border-neutral-300 rounded text-[11px] font-bold text-neutral-800 hover:bg-neutral-100">⇄ Transferir (${abertas})</button>`
-            : '',
-          gestor && u.role !== 'gestor'
-            ? `<button onclick="alternarBloqueioUsuario('${u.id}')" class="px-2 py-1 border rounded text-[11px] font-bold ${u.status === 'ativo' ? 'border-amber-400 text-amber-700 hover:bg-amber-50' : 'border-emerald-400 text-emerald-700 hover:bg-emerald-50'}">${u.status === 'ativo' ? 'Bloquear' : 'Desbloquear'}</button>`
-            : ''
-        ].filter(Boolean).join(' ');
-        const tr = document.createElement('tr');
-        tr.className = "hover:bg-neutral-50 border-b border-neutral-100";
-        tr.innerHTML = `
-          <td class="p-3 font-bold text-neutral-900">${escaparHtml(u.nome)}</td>
-          <td class="p-3 text-neutral-600">${escaparHtml(u.email)}</td>
-          <td class="p-3 text-neutral-700 font-medium">${escaparHtml(u.cargo)}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-200">${escaparHtml(u.modelo_contratacao)}</span></td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-black uppercase ${u.role === 'gestor' ? 'bg-red-100 text-red-800' : (u.role === 'diretoria' ? 'bg-emerald-100 text-emerald-800' : 'bg-neutral-200 text-neutral-800')}">${u.role}</span></td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-black ${u.status === 'ativo' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${u.status.toUpperCase()}</span>${u.trocar_senha ? ' <span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 whitespace-nowrap">TROCA DE SENHA PENDENTE</span>' : ''}</td>
-          <td class="p-3 text-center font-bold ${abertas && u.status !== 'ativo' ? 'text-red-700' : 'text-neutral-800'}" title="${abertas && u.status !== 'ativo' ? 'Usuário bloqueado com atividades em aberto' : ''}">${abertas || '<span class="text-neutral-300">0</span>'}</td>
-          <td class="p-3 text-right whitespace-nowrap">${acoes || '<span class="text-neutral-400 text-[10px]">-</span>'}</td>
-        `;
-        tb.appendChild(tr);
-      });
     }
 
     function renderizarGraficosGestor() {
@@ -1698,9 +1662,15 @@
         const opt = document.createElement('option');
         opt.value = u.id;
         const ehVoce = usuarioLogado && u.id === usuarioLogado.id;
-        opt.textContent = `${u.nome} (${u.cargo})${u.role === 'admin' ? ' · Gestão' : ''}${ehVoce ? ' — você' : ''}`;
+        opt.textContent = `${u.nome} (${u.cargo})${u.administrador ? ' · Gestão' : ''}${ehVoce ? ' — você' : ''}`;
         selTarResp.appendChild(opt);
       });
+
+      // Prioridades vêm do cadastro (Admin → Cadastros)
+      const selPrio = document.getElementById('novaTarPrioridade');
+      const prioAnterior = selPrio.value;
+      selPrio.innerHTML = Object.keys(CORES_PRIORIDADE).map(n => `<option value="${escaparHtml(n)}">${escaparHtml(n)}</option>`).join('');
+      selPrio.value = [...selPrio.options].some(o => o.value === prioAnterior) ? prioAnterior : prioridadePadrao();
 
       const filtroKanbanPr = document.getElementById('filtroProjetoKanban');
       filtroKanbanPr.innerHTML = '<option value="todos">Todos os Projetos</option>';
@@ -1713,16 +1683,17 @@
     }
 
     function abrirModalNovaTarefa() {
-      if (usuarioLogado.role === 'diretoria') return;
+      if (!podeCriarAtividade()) return;
       document.querySelector('#modalNovaTarefa form').reset();
+      document.getElementById('novaTarPrioridade').value = prioridadePadrao();
       modoModalTarefa(null); // subatividades.js: volta ao modo "atividade principal"
       atualizarPilaresNovaTarefa();
       document.getElementById('novaTarTerminoPrev').min = `${dataLocalISO()}T00:00`;
       const selResp = document.getElementById('novaTarResponsavel');
       const subtitulo = document.getElementById('subtituloModalNovaTarefa');
-      if (usuarioLogado.role === 'colaborador') {
+      if (!pode('atividades_equipe.inserir')) {
         if (equipeAtribuivel.some(u => u.id === usuarioLogado.id)) selResp.value = usuarioLogado.id;
-        subtitulo.textContent = 'Crie uma atividade para você ou para um colega da equipe.';
+        subtitulo.textContent = 'Crie uma atividade para você.';
       } else {
         subtitulo.textContent = 'Atribua a atividade a um membro da equipe ou a você mesma.';
       }
@@ -1736,8 +1707,8 @@
 
     async function salvarNovaTarefa(e) {
       e.preventDefault();
-      if (usuarioLogado.role === 'diretoria') {
-        notificar('A diretoria tem acesso apenas de visualização.', 'erro');
+      if (!podeCriarAtividade()) {
+        notificar('Seu grupo não tem permissão para criar atividades.', 'erro');
         return;
       }
       const colaboradorId = document.getElementById('novaTarResponsavel').value;
@@ -1811,10 +1782,9 @@
       return Math.round(Number(valor) * 100) / 100;
     }
 
-    function usuarioPodeGerir() {
-      if (usuarioLogado && usuarioLogado.role === 'gestor') return true;
-      alert("Seu perfil não tem permissão para esta ação.");
-      return false;
+    // Confere a permissão antes de uma ação (o banco também confere)
+    function usuarioPodeGerir(chave) {
+      return !!usuarioLogado && exigirPermissao(chave);
     }
 
     function buscarPilar(projetoId, pilarId) {
@@ -1852,19 +1822,16 @@
       document.getElementById('filtroProjetoKanban').value = filtroKanban;
       atualizarPilaresNovaTarefa();
 
-      if (usuarioLogado.role !== 'colaborador') {
-        renderizarPainelOrcamento();
-        renderizarPainelAndamento();
-        if (usuarioLogado.role === 'gestor') renderizarBannerEmProducao('gestor-em-producao');
-        else document.getElementById('gestor-em-producao').innerHTML = '';
-        renderizarSolicitacoesAcesso();
-        if (typeof kpiRenderizarAlerta === 'function') kpiRenderizarAlerta();
-        // Relatórios abertos: atualiza com os dados novos
-        if (!document.getElementById('gestor-secao-relatorios').classList.contains('hidden') && typeof relRenderizar === 'function') relRenderizar();
-        if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
-        renderizarEstruturaPilares();
-        renderizarTabelaUsuariosEquipe();
-      }
+      if (pode('orcamento.ver')) { renderizarPainelOrcamento(); renderizarPainelAndamento(); }
+      if (pode('atividades.receber')) renderizarBannerEmProducao('gestor-em-producao');
+      else document.getElementById('gestor-em-producao').innerHTML = '';
+      renderizarSolicitacoesAcesso();
+      if (typeof kpiRenderizarAlerta === 'function') kpiRenderizarAlerta();
+      // Relatórios abertos: atualiza com os dados novos
+      if (!document.getElementById('gestor-secao-relatorios').classList.contains('hidden') && typeof relRenderizar === 'function') relRenderizar();
+      if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
+      if (pode('projetos.ver')) renderizarEstruturaPilares();
+      if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
     }
 
     function renderizarPainelOrcamento() {
@@ -2011,7 +1978,7 @@
 
       const nomeDe = id => { const u = usuarios.find(x => x.id === id); return u ? u.nome : 'Sem responsável'; };
       const membros = usuarios
-        .filter(u => u.role === 'colaborador' || tarefas.some(t => t.colaboradorId === u.id))
+        .filter(u => (u.recebeAtividades && !u.administrador) || tarefas.some(t => t.colaboradorId === u.id))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
       selProj.innerHTML = '<option value="todos">Todos os projetos</option>' +
@@ -2248,7 +2215,7 @@
                 <span class="font-bold text-neutral-900">${escaparHtml(pil.nome)}</span>
                 <span class="flex items-center gap-3">
                   <span class="font-bold ${saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">Saldo: ${formatarMoeda(saldo)}</span>
-                  ${usuarioLogado.role === 'gestor' ? `<button type="button" onclick="excluirPilar('${p.id}', '${pil.id}')" class="text-[11px] font-bold text-red-700 hover:underline">Excluir</button>` : ''}
+                  ${pode('projetos.excluir') ? `<button type="button" onclick="excluirPilar('${p.id}', '${pil.id}')" class="text-[11px] font-bold text-red-700 hover:underline">Excluir</button>` : ''}
                 </span>
               </div>
               <div class="mt-2 h-1.5 bg-neutral-200 rounded overflow-hidden">
@@ -2266,9 +2233,9 @@
                 <h3 class="font-black text-sm text-neutral-900">${escaparHtml(p.nome)}</h3>
                 ${linhaPeriodoProjeto(p.id)}
               </div>
-              ${usuarioLogado.role === 'gestor' ? `<span class="flex flex-wrap gap-2">
-                <button onclick="abrirModalNovoPilar('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">+ Novo Pilar</button>
-                <button type="button" onclick="excluirProjeto('${p.id}')" class="px-3 py-1.5 border border-red-300 rounded text-xs font-bold text-red-700 hover:bg-red-50">Excluir Projeto</button>
+              ${podeAlgum('projetos.inserir', 'projetos.excluir') ? `<span class="flex flex-wrap gap-2">
+                ${pode('projetos.inserir') ? `<button onclick="abrirModalNovoPilar('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">+ Novo Pilar</button>` : ''}
+                ${pode('projetos.excluir') ? `<button type="button" onclick="excluirProjeto('${p.id}')" class="px-3 py-1.5 border border-red-300 rounded text-xs font-bold text-red-700 hover:bg-red-50">Excluir Projeto</button>` : ''}
               </span>` : ''}
             </div>
             ${typeof paBlocoProjeto === 'function' ? paBlocoProjeto(p) : ''}
@@ -2277,67 +2244,10 @@
           </div>
         `;
       }).join('');
-      renderizarTiposGasto();
-    }
-
-    function renderizarTiposGasto() {
-      const gestor = usuarioLogado.role === 'gestor';
-      document.getElementById('formNovoTipoGasto').classList.toggle('hidden', !gestor);
-      document.getElementById('lista-tipos-gasto').innerHTML = tiposGasto.map(t => `
-        <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-neutral-100 border border-neutral-200 text-[11px] font-semibold text-neutral-800 max-w-full">
-          <span class="min-w-0 break-words">${escaparHtml(t.nome)}</span>
-          ${gestor ? `<button type="button" onclick="excluirTipoGasto('${t.id}')" aria-label="Excluir ${escaparHtml(t.nome)}" title="Excluir" class="text-neutral-500 hover:text-red-700 font-black">✕</button>` : ''}
-        </span>`).join('') || '<p class="text-xs text-neutral-400">Nenhum tipo de gasto cadastrado.</p>';
-    }
-
-    async function adicionarTipoGasto(e) {
-      e.preventDefault();
-      if (!usuarioPodeGerir()) return;
-      const campo = document.getElementById('novoTipoGastoNome');
-      const nome = campo.value.trim().replace(/\s+/g, ' ');
-      if (!nome) return;
-      if (tiposGasto.some(t => t.nome.toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'))) {
-        notificar('Já existe um tipo de gasto com esse nome.', 'erro');
-        return;
-      }
-      await comBotaoOcupado(e, async () => {
-        const { error } = await clienteSupabase.from('tipos_gasto').insert({ nome });
-        if (error) {
-          notificar(error.code === '23505' ? 'Já existe um tipo de gasto com esse nome.' : `Não foi possível adicionar: ${mensagemErro(error)}`, 'erro');
-          return;
-        }
-        campo.value = '';
-        notificar(`Tipo de gasto "${nome}" adicionado.`);
-        await recarregarDados();
-      });
     }
 
     async function avisarExclusaoBloqueada(titulo, mensagem) {
       await abrirDialogo({ titulo, mensagem, botoes: [{ rotulo: 'Entendi', valor: null }] });
-    }
-
-    async function excluirTipoGasto(id) {
-      if (!usuarioPodeGerir()) return;
-      const tipo = tiposGasto.find(t => t.id === id);
-      if (!tipo) return;
-      const usos = gastos.filter(g => g.tipo === tipo.nome).length;
-      if (usos > 0) {
-        await avisarExclusaoBloqueada('Não é possível excluir', `"${tipo.nome}" está em ${usos} gasto(s) lançado(s) e precisa continuar disponível para esse histórico.`);
-        return;
-      }
-      const r = await abrirDialogo({
-        titulo: 'Excluir tipo de gasto?',
-        mensagem: `"${tipo.nome}" deixará de aparecer ao lançar gastos. Esta ação não pode ser desfeita.`,
-        botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'excluir', estilo: 'vermelho' }]
-      });
-      if (r.valor !== 'excluir') return;
-      const { data, error } = await clienteSupabase.from('tipos_gasto').delete().eq('id', id).select('id');
-      if (error || !data || !data.length) {
-        notificar(error && error.code === '23503' ? 'Este tipo de gasto foi usado em um lançamento e não pode ser excluído.' : `Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro');
-        return;
-      }
-      notificar('Tipo de gasto excluído.');
-      await recarregarDados();
     }
 
     function textoVinculos(nGastos, nAtividades, nRealocacoes) {
@@ -2349,7 +2259,7 @@
     }
 
     async function excluirPilar(projetoId, pilarId) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.excluir')) return;
       const projeto = projetos.find(p => p.id === projetoId);
       const pilar = projeto && projeto.pilares.find(p => p.id === pilarId);
       if (!pilar) return;
@@ -2378,7 +2288,7 @@
     }
 
     async function excluirProjeto(projetoId) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.excluir')) return;
       const projeto = projetos.find(p => p.id === projetoId);
       if (!projeto) return;
       const vinculos = textoVinculos(
@@ -2445,17 +2355,17 @@
     };
 
     function ehResponsavel(t) {
-      return !!usuarioLogado && usuarioLogado.role !== 'diretoria' && t.colaboradorId === usuarioLogado.id;
+      return !!usuarioLogado && pode('atividades.receber') && t.colaboradorId === usuarioLogado.id;
     }
 
-    // Quem pode iniciar/pausar/concluir: o responsável ou a gestão (em qualquer atividade)
+    // Quem pode iniciar/pausar/concluir: o responsável ou quem pode alterar atividades de terceiros
     function podeExecutar(t) {
-      return ehResponsavel(t) || (!!usuarioLogado && usuarioLogado.role === 'gestor');
+      return ehResponsavel(t) || (!!usuarioLogado && pode('atividades_equipe.alterar'));
     }
 
-    // Gestão agindo numa atividade de outra pessoa
+    // Agindo numa atividade de outra pessoa (fica registrado em nome de quem agiu)
     function agindoEmNomeDe(t) {
-      return usuarioLogado.role === 'gestor' && t.colaboradorId !== usuarioLogado.id;
+      return pode('atividades_equipe.alterar') && t.colaboradorId !== usuarioLogado.id;
     }
 
     function nomeUsuario(id) {
@@ -2466,9 +2376,8 @@
     // Botões disponíveis conforme o status da atividade e o perfil de quem está vendo
     function botoesAcaoTarefa(t, fundoEscuro = false) {
       const b = (rotulo, acao, estilo) => `<button type="button" onclick="${acao}" class="px-2 py-1 rounded text-[11px] font-bold whitespace-nowrap ${ESTILOS_BOTAO[estilo]}">${rotulo}</button>`;
-      const gestor = !!usuarioLogado && usuarioLogado.role === 'gestor';
       if (t.status === 'Aprovação') {
-        if (gestor) {
+        if (!!usuarioLogado && pode('atividades.aprovar')) {
           return [
             b('✓ Aprovar', `aprovarTarefa('${t.id}')`, 'verde'),
             b('↩ Devolver', `devolverTarefa('${t.id}')`, fundoEscuro ? 'escuro' : 'neutro')
@@ -2492,7 +2401,8 @@
     // Diálogo genérico. Retorna Promise<{ valor, texto }>; valor null = cancelado.
     let resolverDialogo = null;
     // campoSelecao: { rotulo, opcoes: [{ valor, rotulo }], obrigatorio } → resultado.selecao
-    function abrirDialogo({ titulo, mensagem = '', campoTexto = null, campoSelecao = null, botoes }) {
+    // campoMotivo: { rotulo, opcoes: ['Motivo', ...], obrigatorio } → resultado.motivo (lista do cadastro)
+    function abrirDialogo({ titulo, mensagem = '', campoTexto = null, campoSelecao = null, campoMotivo = null, botoes }) {
       document.getElementById('dialogoTitulo').textContent = titulo;
       document.getElementById('dialogoMensagem').textContent = mensagem;
       const blocoSelecao = document.getElementById('dialogoBlocoSelecao');
@@ -2507,6 +2417,15 @@
           opt.textContent = o.rotulo;
           selecao.appendChild(opt);
         });
+      }
+      const blocoMotivo = document.getElementById('dialogoBlocoMotivo');
+      const motivo = document.getElementById('dialogoMotivo');
+      blocoMotivo.classList.toggle('hidden', !campoMotivo);
+      motivo.innerHTML = '';
+      if (campoMotivo) {
+        document.getElementById('dialogoRotuloMotivo').textContent = campoMotivo.rotulo;
+        motivo.innerHTML = '<option value="">Selecione o motivo...</option>' +
+          campoMotivo.opcoes.map(o => `<option value="${escaparHtml(o)}">${escaparHtml(o)}</option>`).join('');
       }
       const blocoTexto = document.getElementById('dialogoBlocoTexto');
       const texto = document.getElementById('dialogoTexto');
@@ -2528,6 +2447,12 @@
           el.onclick = () => {
             const valorTexto = texto.value.trim();
             const valorSelecao = campoSelecao ? selecao.value : null;
+            const valorMotivo = campoMotivo ? motivo.value : null;
+            if (bt.valor !== null && campoMotivo && campoMotivo.obrigatorio && !valorMotivo) {
+              notificar(`Selecione: ${campoMotivo.rotulo.replace(/\s*\*$/, '')}.`, 'erro');
+              motivo.focus();
+              return;
+            }
             if (bt.valor !== null && campoSelecao && campoSelecao.obrigatorio && !valorSelecao) {
               notificar(`Selecione: ${campoSelecao.rotulo.replace(/\s*\*$/, '')}.`, 'erro');
               selecao.focus();
@@ -2538,12 +2463,12 @@
               texto.focus();
               return;
             }
-            fecharDialogo({ valor: bt.valor, texto: valorTexto, selecao: valorSelecao });
+            fecharDialogo({ valor: bt.valor, texto: valorTexto, selecao: valorSelecao, motivo: valorMotivo });
           };
           area.appendChild(el);
         });
         document.getElementById('modalDialogo').classList.remove('hidden');
-        (campoSelecao ? selecao : campoTexto ? texto : area.lastElementChild).focus();
+        (campoSelecao ? selecao : campoMotivo ? motivo : campoTexto ? texto : area.lastElementChild).focus();
       });
     }
 
@@ -2630,14 +2555,15 @@
       const r = await abrirDialogo({
         titulo: 'Devolver para ajustes',
         mensagem: `"${t.titulo}" volta para "Em Pausa" e o responsável poderá retomá-la.`,
-        campoTexto: { rotulo: 'O que precisa ser ajustado? *', placeholder: 'Descreva os ajustes necessários', obrigatorio: true },
+        campoMotivo: { rotulo: 'Motivo da devolução *', opcoes: cadNomes('motivo_devolucao'), obrigatorio: true },
+        campoTexto: { rotulo: 'O que precisa ser ajustado?', placeholder: 'Detalhe os ajustes necessários (opcional)' },
         botoes: [
           { rotulo: 'Cancelar', valor: null },
           { rotulo: 'Devolver', valor: 'devolver', estilo: 'vermelho' }
         ]
       });
       if (r.valor === 'devolver') {
-        await executarAcaoTarefa('devolver_tarefa', { p_tarefa_id: id, p_motivo: r.texto }, 'Atividade devolvida ao responsável.');
+        await executarAcaoTarefa('devolver_tarefa', { p_tarefa_id: id, p_motivo: r.motivo, p_observacao: r.texto || null }, 'Atividade devolvida ao responsável.');
       }
     }
 
@@ -2647,6 +2573,11 @@
       if (!t) return;
       document.querySelector('#modalPausa form').reset();
       document.getElementById('pausaTarefaId').value = id;
+      // Motivos vêm do cadastro (Admin → Cadastros)
+      const opcoesMotivo = lista => '<option value="">Selecione o motivo...</option>' +
+        cadNomes(lista).map(n => `<option value="${escaparHtml(n)}">${escaparHtml(n)}</option>`).join('');
+      document.getElementById('pausaMotivo').innerHTML = opcoesMotivo('motivo_pausa');
+      document.getElementById('pausaMotivoSemProxima').innerHTML = opcoesMotivo('motivo_sem_atividade');
       document.getElementById('pausaTituloTarefa').textContent = agindoEmNomeDe(t)
         ? `${t.titulo} — de ${nomeUsuario(t.colaboradorId)} (pausa registrada pela gestão)`
         : t.titulo;
@@ -2684,24 +2615,28 @@
     async function confirmarPausa(e) {
       e.preventDefault();
       const id = document.getElementById('pausaTarefaId').value;
-      const motivo = document.getElementById('pausaMotivo').value.trim();
+      const motivo = document.getElementById('pausaMotivo').value;
+      const observacao = document.getElementById('pausaObs').value.trim();
       const temOpcoes = !document.getElementById('pausaBlocoProxima').classList.contains('hidden');
       const marcado = document.querySelector('input[name="pausaIniciarOutra"]:checked');
       const escolha = marcado ? marcado.value : null;
 
-      if (!motivo) { notificar('Informe o motivo da pausa.', 'erro'); return; }
+      if (!motivo) { notificar('Selecione o motivo da pausa.', 'erro'); return; }
       if (temOpcoes && !escolha) { notificar('Responda se deseja iniciar outra atividade agora.', 'erro'); return; }
       const proximaId = escolha === 'sim' ? document.getElementById('pausaProximaTarefa').value : null;
-      const motivoSemProxima = escolha === 'nao' ? document.getElementById('pausaMotivoSemProxima').value.trim() : null;
+      const motivoSemProxima = escolha === 'nao' ? document.getElementById('pausaMotivoSemProxima').value : null;
+      const obsSemProxima = escolha === 'nao' ? (document.getElementById('pausaObsSemProxima').value.trim() || null) : null;
       if (escolha === 'sim' && !proximaId) { notificar('Selecione a atividade que deseja iniciar.', 'erro'); return; }
-      if (escolha === 'nao' && !motivoSemProxima) { notificar('Informe por que não vai iniciar outra atividade agora.', 'erro'); return; }
+      if (escolha === 'nao' && !motivoSemProxima) { notificar('Selecione por que não vai iniciar outra atividade agora.', 'erro'); return; }
 
       await comBotaoOcupado(e, async () => {
         const { error } = await clienteSupabase.rpc('pausar_tarefa', {
           p_tarefa_id: id,
           p_motivo: motivo,
+          p_observacao: observacao || null,
           p_proxima_tarefa_id: proximaId,
-          p_motivo_sem_proxima: motivoSemProxima
+          p_motivo_sem_proxima: motivoSemProxima,
+          p_obs_sem_proxima: obsSemProxima
         });
         if (error) { notificar(mensagemErro(error), 'erro'); return; }
         fecharModalPausa();
@@ -2721,7 +2656,6 @@
       const pi = pr ? pr.pilares.find(p => p.id === t.pilarId) : null;
       const hoje = dataLocalISO();
       const atrasada = t.status !== 'Concluído' && t.prazo < hoje;
-      const gestor = usuarioLogado.role === 'gestor';
 
       document.getElementById('detalheProjeto').textContent = `${pr ? pr.nome : ''}${pi ? ' · ' + pi.nome : ''}`;
       document.getElementById('detalheTitulo').textContent = t.titulo;
@@ -2737,7 +2671,7 @@
         item('Início previsto', t.previsaoInicio ? fmtDataHora(t.previsaoInicio) : '—'),
         item('Término previsto', t.previsaoTermino ? fmtDataHora(t.previsaoTermino) : '—'),
         // Em job com subatividades, o previsto é do job todo (bloco "Job" abaixo)
-        usuarioLogado.role === 'colaborador' || t.tarefaPaiId || temSubatividades(t)
+        !veHorasPrevistas() || t.tarefaPaiId || temSubatividades(t)
           ? item(t.tarefaPaiId || temSubatividades(t) ? 'Horas nesta parte' : 'Horas consumidas', fmtHoras(t.tempo_gasto))
           : item('Horas consumidas / previstas', `<span class="${t.tempo_estimado > 0 && t.tempo_gasto > t.tempo_estimado ? 'text-red-700' : ''}">${fmtHoras(t.tempo_gasto)} / ${fmtHoras(t.tempo_estimado)}</span>`),
         t.status === 'Em Produção' && t.sessaoIniciadaEm
@@ -2760,15 +2694,15 @@
       }
 
       const acoes = botoesAcaoTarefa(t);
-      const transferir = gestor ? `<button type="button" onclick="transferirTarefa('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">⇄ Transferir responsável</button>` : '';
-      const excluir = gestor ? `<button type="button" onclick="excluirTarefaGestor('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro} text-red-700 ml-auto">Excluir atividade</button>` : '';
-      const mudarPrioridade = gestor && t.status !== 'Concluído' ? `<button type="button" onclick="alterarPrioridadeTarefa('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">Alterar prioridade</button>` : '';
+      const transferir = pode('atividades.transferir') && t.status !== 'Concluído' ? `<button type="button" onclick="transferirTarefa('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">⇄ Transferir responsável</button>` : '';
+      const excluir = podeExcluirTarefa(t) ? `<button type="button" onclick="excluirTarefaGestor('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro} text-red-700 ml-auto">Excluir atividade</button>` : '';
+      const mudarPrioridade = podeAlterarTarefa(t) ? `<button type="button" onclick="abrirEdicaoTarefa('${t.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">✎ Editar atividade</button>` : '';
       document.getElementById('detalheAcoes').innerHTML = acoes + transferir + mudarPrioridade + excluir;
       document.getElementById('detalheSubatividades').innerHTML = htmlSubatividadesDetalhe(t);
       document.getElementById('detalheArquivos').innerHTML = htmlArquivosDetalhe(t);
-      document.getElementById('detalheAcoes').classList.toggle('hidden', !acoes && !excluir);
+      document.getElementById('detalheAcoes').classList.toggle('hidden', !acoes && !transferir && !mudarPrioridade && !excluir);
 
-      document.getElementById('formNovaAnotacao').classList.toggle('hidden', !(ehResponsavel(t) || gestor));
+      document.getElementById('formNovaAnotacao').classList.toggle('hidden', !(ehResponsavel(t) || pode('atividades_equipe.alterar')));
       document.getElementById('detalheAnotacoes').innerHTML = '<p class="text-xs text-neutral-400">Carregando anotações...</p>';
       document.getElementById('detalheSessoes').innerHTML = '<p class="text-neutral-400">Carregando...</p>';
       document.getElementById('modalDetalheTarefa').classList.remove('hidden');
@@ -2795,7 +2729,7 @@
                   <strong class="text-neutral-800">${escaparHtml(n.autor_nome)}</strong>
                   <span>${fmtDataHora(n.criado_em)}</span>
                 </div>
-                ${gestor ? `<button type="button" onclick="excluirAnotacao('${n.id}')" class="text-[10px] text-red-600 font-bold hover:underline shrink-0">Apagar</button>` : ''}
+                ${pode('anotacoes.excluir') ? `<button type="button" onclick="excluirAnotacao('${n.id}')" class="text-[10px] text-red-600 font-bold hover:underline shrink-0">Apagar</button>` : ''}
               </div>
               <p class="text-xs text-neutral-800 whitespace-pre-line break-words">${escaparHtml(n.texto)}</p>
             </div>`;
@@ -2848,7 +2782,7 @@
     }
 
     async function excluirAnotacao(anotacaoId) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('anotacoes.excluir')) return;
       const r = await abrirDialogo({
         titulo: 'Apagar anotação?',
         mensagem: 'Esta anotação será removida definitivamente do histórico da atividade.',
@@ -2865,8 +2799,9 @@
     }
 
     async function excluirTarefaGestor(id) {
-      if (!usuarioPodeGerir()) return;
       const t = tarefas.find(x => x.id === id);
+      if (!t) return;
+      if (!podeExcluirTarefa(t)) { notificar('Seu grupo não tem permissão para excluir esta atividade.', 'erro'); return; }
       const r = await abrirDialogo({
         titulo: 'Excluir atividade?',
         mensagem: `"${t ? t.titulo : ''}" será excluída junto com suas anotações e sessões de trabalho`
@@ -2874,7 +2809,7 @@
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'excluir', estilo: 'vermelho' }]
       });
       if (r.valor !== 'excluir') return;
-      const { error } = await clienteSupabase.from('tarefas').delete().eq('id', id);
+      const { error } = await clienteSupabase.rpc('excluir_tarefa', { p_tarefa_id: id });
       if (error) {
         notificar(`Não foi possível excluir a atividade: ${mensagemErro(error)}`, 'erro');
         return;
@@ -2897,7 +2832,7 @@
     function opcoesNovoResponsavel(excetoId) {
       return equipeAtribuivel
         .filter(u => u.id !== excetoId)
-        .map(u => ({ valor: u.id, rotulo: `${u.nome} (${u.cargo})${u.role === 'admin' ? ' · Gestão' : ''}${u.id === usuarioLogado.id ? ' — você' : ''}` }));
+        .map(u => ({ valor: u.id, rotulo: `${u.nome} (${u.cargo})${u.administrador ? ' · Gestão' : ''}${u.id === usuarioLogado.id ? ' — você' : ''}` }));
     }
 
     function resumoAtividades(lista, limite = 5) {
@@ -2906,27 +2841,11 @@
       return linhas.join('\n');
     }
 
-    async function alterarPrioridadeTarefa(id) {
-      if (!usuarioPodeGerir()) return;
-      const t = tarefas.find(x => x.id === id);
-      if (!t) return;
-      const atual = t.prioridade || 'Média';
-      const r = await abrirDialogo({
-        titulo: 'Alterar prioridade',
-        mensagem: `"${t.titulo}"\nPrioridade atual: ${atual}\nO responsável será avisado da mudança.`,
-        campoSelecao: { rotulo: 'Nova prioridade *', opcoes: [{ valor: '', rotulo: 'Selecione...' }, ...Object.keys(CORES_PRIORIDADE).filter(p => p !== atual).map(p => ({ valor: p, rotulo: p }))], obrigatorio: true },
-        botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Salvar', valor: 'ok', estilo: 'vermelho' }]
-      });
-      if (r.valor !== 'ok') return;
-      const { error } = await clienteSupabase.from('tarefas').update({ prioridade: r.selecao }).eq('id', id);
-      if (error) { notificar(`Não foi possível alterar a prioridade: ${mensagemErro(error)}`, 'erro'); return; }
-      notificar('Prioridade alterada.');
-      await recarregarDados();
-      if (tarefaDetalheAbertaId) await abrirDetalheTarefa(tarefaDetalheAbertaId);
-    }
+    // Antigo atalho de prioridade: agora a edição completa fica em editar-atividade.js
+    function alterarPrioridadeTarefa(id) { abrirEdicaoTarefa(id); }
 
     async function transferirTarefa(id) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('atividades.transferir')) return;
       const t = tarefas.find(x => x.id === id);
       if (!t) return;
       const opcoes = opcoesNovoResponsavel(t.colaboradorId);
@@ -2937,17 +2856,18 @@
           + (t.tempo_gasto > 0 ? `\nAs ${fmtHoras(t.tempo_gasto)} já trabalhadas continuam contando para quem as executou.` : '')
           + (t.status === 'Em Produção' ? '\n\nEla está em produção: o cronômetro atual será encerrado e a atividade ficará "Em Pausa" para o novo responsável retomar.' : ''),
         campoSelecao: { rotulo: 'Novo responsável *', opcoes: [{ valor: '', rotulo: 'Selecione...' }, ...opcoes], obrigatorio: true },
-        campoTexto: { rotulo: 'Motivo da transferência *', placeholder: 'Ex: redistribuição de carga, férias, especialidade', obrigatorio: true },
+        campoMotivo: { rotulo: 'Motivo da transferência *', opcoes: cadNomes('motivo_transferencia'), obrigatorio: true },
+        campoTexto: { rotulo: 'Observação (opcional)', placeholder: 'Detalhes que ajudem o novo responsável' },
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Transferir', valor: 'ok', estilo: 'vermelho' }]
       });
       if (r.valor !== 'ok') return;
-      await executarAcaoTarefa('transferir_tarefa', { p_tarefa_id: id, p_novo_responsavel: r.selecao, p_motivo: r.texto },
+      await executarAcaoTarefa('transferir_tarefa', { p_tarefa_id: id, p_novo_responsavel: r.selecao, p_motivo: r.motivo, p_observacao: r.texto || null },
         `Atividade transferida para ${nomeUsuario(r.selecao)}.`);
     }
 
     // Transfere todas as atividades em aberto de um usuário (ex.: férias, desligamento)
     async function transferirAtividadesUsuario(usuarioId) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('atividades.transferir')) return;
       const u = usuarios.find(x => x.id === usuarioId);
       const abertas = tarefas.filter(t => t.colaboradorId === usuarioId && t.status !== 'Concluído');
       if (!u || abertas.length === 0) return;
@@ -2958,24 +2878,25 @@
         mensagem: `${abertas.length} atividade(s) em aberto serão transferidas:\n${resumoAtividades(abertas)}`
           + (abertas.some(t => t.status === 'Em Produção') ? '\n\nAs que estiverem em produção serão pausadas para o novo responsável retomar.' : ''),
         campoSelecao: { rotulo: 'Transferir todas para *', opcoes: [{ valor: '', rotulo: 'Selecione...' }, ...opcoes], obrigatorio: true },
-        campoTexto: { rotulo: 'Motivo (opcional)', placeholder: 'Ex: férias, desligamento, redistribuição' },
+        campoMotivo: { rotulo: 'Motivo da transferência *', opcoes: cadNomes('motivo_transferencia'), obrigatorio: true },
+        campoTexto: { rotulo: 'Observação (opcional)', placeholder: 'Ex: período de férias, data do desligamento' },
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: `Transferir ${abertas.length}`, valor: 'ok', estilo: 'vermelho' }]
       });
       if (r.valor !== 'ok') return;
-      const { data, error } = await clienteSupabase.rpc('transferir_tarefas_usuario', { p_de: usuarioId, p_para: r.selecao, p_motivo: r.texto || null });
+      const { data, error } = await clienteSupabase.rpc('transferir_tarefas_usuario', { p_de: usuarioId, p_para: r.selecao, p_motivo: r.texto ? `${r.motivo} — ${r.texto}` : r.motivo });
       if (error) { notificar(`Não foi possível transferir: ${mensagemErro(error)}`, 'erro'); return; }
       notificar(`${data} atividade(s) transferida(s) para ${nomeUsuario(r.selecao)}.`);
       await recarregarDados();
     }
 
     async function alternarBloqueioUsuario(id) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('usuarios.alterar')) return;
       const u = usuarios.find(usr => usr.id === id);
-      if (!u || u.role === 'gestor') return;
+      if (!u || u.id === usuarioLogado.id) return;
 
       // Desbloqueio: simples
       if (u.status !== 'ativo') {
-        const { error } = await clienteSupabase.from('usuarios').update({ status: 'ativo' }).eq('id', id);
+        const { error } = await clienteSupabase.rpc('desbloquear_usuario', { p_usuario_id: id });
         if (error) { notificar(`Não foi possível atualizar o acesso: ${mensagemErro(error)}`, 'erro'); return; }
         notificar(`${u.nome} desbloqueado(a).`);
         await recarregarDados();
@@ -2994,13 +2915,14 @@
         campoSelecao: abertas.length
           ? { rotulo: 'Transferir atividades em aberto para', opcoes: [{ valor: '', rotulo: `Não transferir (manter com ${u.nome})` }, ...opcoesNovoResponsavel(id)] }
           : null,
-        campoTexto: abertas.length ? { rotulo: 'Motivo (opcional)', placeholder: 'Ex: desligamento, férias' } : null,
+        campoMotivo: abertas.length ? { rotulo: 'Motivo da transferência (se transferir)', opcoes: cadNomes('motivo_transferencia') } : null,
+        campoTexto: abertas.length ? { rotulo: 'Observação (opcional)', placeholder: 'Ex: desligamento, férias' } : null,
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Bloquear', valor: 'ok', estilo: 'vermelho' }]
       });
       if (r.valor !== 'ok') return;
 
       const para = r.selecao || null;
-      const { data, error } = await clienteSupabase.rpc('bloquear_usuario', { p_usuario_id: id, p_transferir_para: para, p_motivo: r.texto || null });
+      const { data, error } = await clienteSupabase.rpc('bloquear_usuario', { p_usuario_id: id, p_transferir_para: para, p_motivo: [r.motivo, r.texto].filter(Boolean).join(' — ') || null });
       if (error) { notificar(`Não foi possível bloquear: ${mensagemErro(error)}`, 'erro'); return; }
       notificar(para
         ? `${u.nome} bloqueado(a). ${data} atividade(s) transferida(s) para ${nomeUsuario(para)}.`
@@ -3012,7 +2934,7 @@
     let resetSenhaUsuarioId = null;
 
     function abrirResetSenha(id) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('usuarios.alterar')) return;
       const u = usuarios.find(usr => usr.id === id);
       if (!u || !u.auth_uid) return;
       resetSenhaUsuarioId = id;
@@ -3065,7 +2987,7 @@
 
     async function salvarResetSenha(e) {
       e.preventDefault();
-      if (!usuarioPodeGerir() || !resetSenhaUsuarioId) return;
+      if (!usuarioPodeGerir('usuarios.alterar') || !resetSenhaUsuarioId) return;
       const campo = document.getElementById('resetSenhaValor');
       const u = usuarios.find(usr => usr.id === resetSenhaUsuarioId);
       await comBotaoOcupado(e, async () => {
@@ -3089,9 +3011,9 @@
         .sort((a, b) => String(a.solicitado_em || '').localeCompare(String(b.solicitado_em || '')));
     }
 
+    // Aviso e contador; a lista para aprovar/recusar fica em Admin & Configuração → Usuários (admin.js)
     function renderizarSolicitacoesAcesso() {
-      const gestor = usuarioLogado && usuarioLogado.role === 'gestor';
-      const lista = gestor ? solicitacoesPendentes() : [];
+      const lista = usuarioLogado && podeAlgum('usuarios.inserir', 'usuarios.excluir') ? solicitacoesPendentes() : [];
       const n = lista.length;
 
       const badge = document.getElementById('badgeSolicitacoes');
@@ -3101,54 +3023,32 @@
       document.getElementById('gestor-alerta-acessos').innerHTML = n === 0 ? '' : `
         <div class="glass-card p-4 rounded-xl border-l-4 border-amber-400 flex flex-wrap justify-between items-center gap-3">
           <p class="text-sm font-black text-neutral-900">👤 ${n === 1 ? '1 solicitação de acesso aguardando' : `${n} solicitações de acesso aguardando`} sua aprovação</p>
-          <button type="button" onclick="navegarGestor('equipe')" class="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-700 text-white rounded text-xs font-bold">Analisar</button>
-        </div>`;
-
-      document.getElementById('equipe-solicitacoes').innerHTML = n === 0 ? '' : `
-        <div class="glass-card p-6 rounded-xl border border-amber-300">
-          <h2 class="text-lg font-black text-neutral-900 border-b border-neutral-200 pb-3 mb-3">Solicitações de Acesso (${n})</h2>
-          <div class="divide-y divide-neutral-200">
-            ${lista.map(u => `
-              <div class="py-3 flex flex-wrap justify-between items-center gap-3 text-xs">
-                <div class="min-w-0">
-                  <p class="font-black text-sm text-neutral-900 break-words">${escaparHtml(u.nome)}</p>
-                  <p class="text-neutral-600 break-all">${escaparHtml(u.email)}</p>
-                  <p class="text-neutral-500">${escaparHtml(u.cargo)} · ${escaparHtml(u.modelo_contratacao)}${u.solicitado_em ? ` · solicitado em ${fmtDataHora(u.solicitado_em)}` : ''}</p>
-                </div>
-                <div class="flex gap-2">
-                  <button type="button" onclick="recusarSolicitacaoAcesso('${u.id}')" class="px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 rounded font-bold">Recusar</button>
-                  <button type="button" onclick="aprovarSolicitacaoAcesso('${u.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold">Aprovar</button>
-                </div>
-              </div>`).join('')}
-          </div>
+          <button type="button" onclick="admIrPara('usuarios')" class="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-700 text-white rounded text-xs font-bold">Analisar</button>
         </div>`;
     }
 
     async function aprovarSolicitacaoAcesso(id) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('usuarios.inserir')) return;
       const u = usuarios.find(usr => usr.id === id);
       if (!u) return;
-      const perfis = [
-        { valor: 'colaborador', rotulo: 'Colaborador' },
-        { valor: 'diretoria', rotulo: 'Diretoria (visão geral)' },
-        { valor: 'admin', rotulo: 'Gestor' }
-      ];
-      const atual = u.role === 'gestor' ? 'admin' : u.role;
+      const grupos = (typeof admGrupos !== 'undefined' ? admGrupos : [])
+        .filter(g => !g.administrador || ehAdministrador)
+        .sort((a, b) => (a.nome === 'Colaboradores' ? -1 : b.nome === 'Colaboradores' ? 1 : a.nome.localeCompare(b.nome, 'pt-BR')));
+      if (!grupos.length) { notificar('Nenhum grupo de acesso disponível. Crie um em Admin → Grupos e permissões.', 'erro'); return; }
       const r = await abrirDialogo({
         titulo: `Aprovar o acesso de ${u.nome}?`,
-        mensagem: `${u.email} poderá entrar na plataforma com o perfil escolhido.`,
-        campoSelecao: { rotulo: 'Perfil de acesso *', obrigatorio: true, opcoes: [...perfis].sort((a, b) => (b.valor === atual) - (a.valor === atual)) },
+        mensagem: `${u.email} poderá entrar na plataforma com as permissões do grupo escolhido.`,
+        campoSelecao: { rotulo: 'Grupo de acesso *', obrigatorio: true, opcoes: grupos.map(g => ({ valor: g.id, rotulo: g.nome + (g.administrador ? ' (acesso total)' : '') })) },
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Aprovar acesso', valor: 'ok', estilo: 'verde' }]
       });
       if (r.valor !== 'ok') return;
-      const { error } = await clienteSupabase.rpc('aprovar_acesso', { p_usuario_id: id, p_role: r.selecao });
+      const { error } = await clienteSupabase.rpc('aprovar_acesso', { p_usuario_id: id, p_grupo_id: r.selecao });
       if (error) { notificar(`Não foi possível aprovar: ${mensagemErro(error)}`, 'erro'); return; }
       notificar(`Acesso de ${u.nome} aprovado.`);
       await recarregarDados();
     }
-
     async function recusarSolicitacaoAcesso(id) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('usuarios.excluir')) return;
       const u = usuarios.find(usr => usr.id === id);
       if (!u) return;
       const r = await abrirDialogo({
@@ -3165,7 +3065,17 @@
 
     function abrirModalSolicitacao() {
       document.querySelector('#modalSolicitarCadastro form').reset();
+      carregarCargosSolicitacao();
       document.getElementById('modalSolicitarCadastro').classList.remove('hidden');
+    }
+    // Cargos do cadastro (Admin → Cadastros), disponíveis também antes do login
+    async function carregarCargosSolicitacao() {
+      const sel = document.getElementById('solCargo');
+      const { data, error } = await clienteSupabase.rpc('cargos_para_cadastro');
+      const cargos = error ? [] : (data || []);
+      sel.innerHTML = cargos.length
+        ? '<option value="">Selecione o cargo...</option>' + cargos.map(c => `<option value="${escaparHtml(c)}">${escaparHtml(c)}</option>`).join('')
+        : '<option value="">Não foi possível carregar os cargos</option>';
     }
     function fecharModalSolicitacao() { document.getElementById('modalSolicitarCadastro').classList.add('hidden'); }
 
@@ -3216,7 +3126,7 @@
     }
 
     function abrirModalNovoProjeto() {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.inserir')) return;
       document.getElementById('novoProjetoNome').value = "";
       kpiGarantirModais(); // lista de unidades sugeridas
       document.getElementById('novoProjetoKpis').innerHTML = '';
@@ -3229,7 +3139,7 @@
 
     async function salvarNovoProjeto(e) {
       e.preventDefault();
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.inserir')) return;
       const nome = document.getElementById('novoProjetoNome').value.trim();
       const { itens: kpisNovos, erro } = kpiColetarLinhas('novoProjetoKpis');
       if (erro) { notificar(erro, 'erro'); return; }
@@ -3257,7 +3167,7 @@
     }
 
     function abrirModalNovoPilar(projetoId) {
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.inserir')) return;
       const projeto = projetos.find(p => p.id === projetoId);
       if (!projeto) return;
       document.getElementById('modalPilarProjetoId').value = projeto.id;
@@ -3270,7 +3180,7 @@
 
     async function salvarNovoPilar(e) {
       e.preventDefault();
-      if (!usuarioPodeGerir()) return;
+      if (!usuarioPodeGerir('projetos.inserir')) return;
       const projeto = projetos.find(p => p.id === document.getElementById('modalPilarProjetoId').value);
       if (!projeto) return;
       const registro = {
@@ -3303,5 +3213,7 @@
   <script src="painel-ao-vivo.js"></script>
   <script src="compras.js"></script>
   <script src="tempo-real.js"></script>
+  <script src="editar-atividade.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>
