@@ -121,8 +121,8 @@ function relCorProjeto(id) {
   return idx >= 0 && idx < 8 ? REL_COR.serie[idx] : REL_COR.outros;
 }
 function relCorPessoa(id) {
-  // Só quem executa atividades ocupa uma cor (diretoria fica de fora)
-  const idx = usuarios.filter(u => u.role !== 'diretoria').sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).findIndex(u => u.id === id);
+  // Só quem executa atividades ocupa uma cor (quem não recebe atividades fica de fora)
+  const idx = usuarios.filter(u => u.recebeAtividades).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).findIndex(u => u.id === id);
   return idx >= 0 && idx < 8 ? REL_COR.serie[idx] : REL_COR.outros;
 }
 const relNomeProjeto = id => (projetos.find(p => p.id === id) || {}).nome || '—';
@@ -139,7 +139,7 @@ function relTopN(mapa, n = 10) {
 
 // Normaliza motivos livres para agrupar ("Aguardando fornecedor." == "aguardando fornecedor")
 function relNormalizarMotivo(txt) {
-  const limpo = String(txt || '').replace(/\s*\(registrado pela gestão[^)]*\)\s*$/i, '').trim().replace(/[.!\s]+$/, '');
+  const limpo = String(txt || '').replace(/\s*\(registrado (pela gestão|por )[^)]*\)\s*$/i, '').trim().replace(/[.!\s]+$/, '');
   if (!limpo) return '(sem texto)';
   return limpo.charAt(0).toUpperCase() + limpo.slice(1).toLowerCase();
 }
@@ -423,7 +423,7 @@ function relPreencherFiltros() {
     [...projetos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(p => `<option value="${p.id}">${escaparHtml(p.nome)}</option>`).join('');
   const comAtividade = new Set([...tarefas.map(t => t.colaboradorId), ...sessoes.map(s => s.colaboradorId)]);
   selPessoa.innerHTML = '<option value="todos">Toda a equipe</option>' +
-    usuarios.filter(u => comAtividade.has(u.id) || u.role === 'colaborador')
+    usuarios.filter(u => comAtividade.has(u.id) || (u.recebeAtividades && !u.administrador && !u.solicitacao_pendente))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
       .map(u => `<option value="${u.id}">${escaparHtml(u.nome)}${u.status !== 'ativo' ? ' (bloqueado)' : ''}</option>`).join('');
   selProj.value = [...selProj.options].some(o => o.value === relEstado.projeto) ? relEstado.projeto : 'todos';
@@ -463,7 +463,7 @@ async function relCarregarAnotacoes() {
   relEstado.carregandoAnotacoes = true;
   const { data, error } = await clienteSupabase
     .from('tarefa_anotacoes')
-    .select('tarefa_id,autor_id,autor_nome,tipo,texto,criado_em')
+    .select('tarefa_id,autor_id,autor_nome,tipo,texto,motivo,criado_em')
     .order('criado_em', { ascending: true });
   relEstado.carregandoAnotacoes = false;
   relEstado.anotacoes = error ? [] : (data || []);
@@ -914,7 +914,8 @@ function relAtividades(D) {
     meses.map((m, i) => [relRotuloMes(m), noPrazo[i], fora[i], relFmtPct(relPct(noPrazo[i], noPrazo[i] + fora[i]))]));
 
   // a-prioridade
-  const prios = ['Urgente', 'Alta', 'Média', 'Baixa'];
+  // Prioridades do cadastro + as que ainda existem em atividades antigas
+  const prios = [...new Set([...Object.keys(CORES_PRIORIDADE), ...D.abertas.concat(D.concluidasPer).map(t => t.prioridade || 'Média')])];
   const ab = prios.map(p => D.abertas.filter(t => (t.prioridade || 'Média') === p).length);
   const at = prios.map(p => D.atrasadas.filter(t => (t.prioridade || 'Média') === p).length);
   const co = prios.map(p => D.concluidasPer.filter(t => (t.prioridade || 'Média') === p).length);
@@ -1375,7 +1376,7 @@ function relQualidade(D) {
   // q-pausas / q-semnova: motivos agrupados
   const motivos = (id, tipo, rotulo) => {
     const m = new Map();
-    A.filter(a => a.tipo === tipo).forEach(a => { const k = relNormalizarMotivo(a.texto); m.set(k, (m.get(k) || 0) + 1); });
+    A.filter(a => a.tipo === tipo).forEach(a => { const k = a.motivo || relNormalizarMotivo(a.texto); m.set(k, (m.get(k) || 0) + 1); });
     const top = relTopN(m, 10);
     relAltura(id, relAlturaHorizontal(top.length));
     relGrafico(id, {
