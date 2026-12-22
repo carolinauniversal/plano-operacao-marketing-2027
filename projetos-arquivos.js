@@ -86,7 +86,7 @@ function paArquivoNovoProjeto() {
 
 // ---------- Bloco no card do projeto (Projetos & Pilares) ----------
 function paBlocoProjeto(p) {
-  const gestor = usuarioLogado && usuarioLogado.role === 'gestor';
+  const gestor = !!usuarioLogado && pode('projetos.alterar');
   const a = p.arquivo;
   const btn = (rotulo, acao, extra = '') => `<button type="button" onclick="${acao}" class="px-2.5 py-1 rounded text-[11px] font-bold whitespace-nowrap ${extra || 'border border-neutral-300 hover:bg-neutral-100 text-neutral-800'}">${rotulo}</button>`;
   if (!a) {
@@ -114,7 +114,7 @@ function paBlocoProjeto(p) {
 }
 
 function paEscolherArquivo(projetoId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('projetos.alterar')) return;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'application/pdf,.pdf';
@@ -145,7 +145,7 @@ function paEscolherArquivo(projetoId) {
 }
 
 async function paExcluir(projetoId) {
-  if (!usuarioPodeGerir()) return;
+  if (!usuarioPodeGerir('projetos.alterar')) return;
   const projeto = projetos.find(p => p.id === projetoId);
   if (!projeto || !projeto.arquivo) return;
   const r = await abrirDialogo({
