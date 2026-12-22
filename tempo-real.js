@@ -41,6 +41,7 @@ function rtRedesenhar() {
   }
 
   if (typeof pavAoAtualizarDados === 'function') pavAoAtualizarDados(); // painel-ao-vivo.js (se estiver aberto)
+  if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
 
   colunas.forEach((c, i) => { c.scrollTop = rolagens[i]; });
   window.scrollTo(window.scrollX, rolagemPagina);
@@ -79,6 +80,7 @@ function rtIniciar() {
   rtCanal = clienteSupabase.channel('atividades-ao-vivo')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, rtAgendar)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefa_sessoes' }, rtAgendar)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefa_arquivos' }, rtAgendar)
     .subscribe();
   rtVerificador = setInterval(rtVerificar, RT_VERIFICACAO);
 }
