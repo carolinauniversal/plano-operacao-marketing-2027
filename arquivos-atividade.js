@@ -27,12 +27,13 @@ function arqOrigem(url) {
 }
 
 function arqPodeAdicionar(t) {
-  if (!usuarioLogado || usuarioLogado.role === 'diretoria') return false;
-  if (usuarioLogado.role === 'gestor') return true;
+  if (!usuarioLogado) return false;
+  if (pode('atividades_equipe.alterar')) return true;
+  if (!pode('atividades.receber')) return false;
   const job = typeof jobDe === 'function' ? jobDe(t) : t;
   return t.colaboradorId === usuarioLogado.id || (job && typeof participaDoJob === 'function' && participaDoJob(job));
 }
-const arqPodeRemover = a => !!usuarioLogado && (usuarioLogado.role === 'gestor' || a.adicionado_por === usuarioLogado.id);
+const arqPodeRemover = a => !!usuarioLogado && (pode('atividades_equipe.alterar') || a.adicionado_por === usuarioLogado.id);
 
 function arqLink(a, classe = '') {
   return `<a href="${escaparHtml(a.url)}" target="_blank" rel="noopener noreferrer" class="${classe}">${escaparHtml(a.titulo)} ↗</a>`;
