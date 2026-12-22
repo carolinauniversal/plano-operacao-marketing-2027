@@ -1,0 +1,872 @@
+// ===== ADMIN & CONFIGURAÇÃO =====
+// Usuários e acessos · Grupos e permissões · Cadastros · Log de auditoria
+// Tudo o que aparece aqui é liberado pelas permissões do grupo; o banco confere as mesmas regras.
+
+let admCadastros = [];            // linhas de cadastro_opcoes (todas as listas)
+let admGrupos = [];               // grupos de acesso
+let admCatalogo = [];             // app_permissoes
+let admPermsPorGrupo = new Map(); // grupo_id → Set(chaves)
+let admSubAba = '';
+let admCadLista = 'motivo_pausa';
+let admBuscaUsuarios = '';
+let admFiltroGrupo = 'todos';
+let admModalSubmit = null;
+
+const ADM_LISTAS = [
+  { lista: 'motivo_pausa', rotulo: 'Motivos de pausa', ajuda: 'Aparecem no menu ao pausar uma atividade.' },
+  { lista: 'motivo_sem_atividade', rotulo: 'Motivos para não iniciar outra atividade', ajuda: 'Usados na pausa, quando a pessoa não vai começar outra atividade em seguida.' },
+  { lista: 'motivo_transferencia', rotulo: 'Motivos de transferência', ajuda: 'Escolhidos ao transferir atividades para outro responsável.' },
+  { lista: 'motivo_devolucao', rotulo: 'Motivos de devolução', ajuda: 'Escolhidos ao devolver uma atividade em aprovação para ajustes.' },
+  { lista: 'prioridade', rotulo: 'Prioridades', ajuda: 'A ordem define a urgência (a primeira é a mais urgente). Renomear atualiza as atividades existentes.' },
+  { lista: 'cargo', rotulo: 'Cargos', ajuda: 'Usados na solicitação de acesso e no cadastro dos usuários. Renomear atualiza os usuários.' },
+  { lista: 'forma_pagamento', rotulo: 'Formas de pagamento', ajuda: 'Usadas nas compras. Renomear atualiza as compras e os gastos já lançados.' },
+  { lista: 'tipos_gasto', rotulo: 'Tipos de gasto', ajuda: 'Categorias das compras e dos gastos.' }
+];
+
+const ADM_CORES = {
+  cinza: { rotulo: 'Cinza', classe: 'bg-neutral-200 text-neutral-700' },
+  ambar: { rotulo: 'Âmbar', classe: 'bg-amber-100 text-amber-800' },
+  laranja: { rotulo: 'Laranja', classe: 'bg-orange-200 text-orange-900' },
+  vermelho: { rotulo: 'Vermelho', classe: 'bg-red-600 text-white' },
+  verde: { rotulo: 'Verde', classe: 'bg-emerald-100 text-emerald-800' },
+  azul: { rotulo: 'Azul', classe: 'bg-sky-100 text-sky-800' },
+  roxo: { rotulo: 'Roxo', classe: 'bg-violet-100 text-violet-800' },
+  preto: { rotulo: 'Preto', classe: 'bg-neutral-900 text-white' }
+};
+
+const ADM_ACOES = [
+  { acao: 'ver', rotulo: 'Visualizar' },
+  { acao: 'inserir', rotulo: 'Inserir' },
+  { acao: 'alterar', rotulo: 'Alterar' },
+  { acao: 'excluir', rotulo: 'Excluir' }
+];
+
+const ADM_CONTRATOS = ['CLT', 'PJ', 'Freelancer', 'Estagiário', 'Menor Aprendiz'];
+
+// ---------- Cadastros: carga e consulta (usado por toda a aplicação) ----------
+async function admCarregarCadastros() {
+  const consultas = [clienteSupabase.from('cadastro_opcoes').select('*').order('lista').order('ordem').order('nome')];
+  const verGrupos = podeAlgum('grupos.ver', 'usuarios.ver');
+  consultas.push(verGrupos ? clienteSupabase.from('grupos').select('*').order('nome') : Promise.resolve({ data: [] }));
+  const verPerms = pode('grupos.ver');
+  consultas.push(verPerms ? clienteSupabase.from('app_permissoes').select('*').order('ordem') : Promise.resolve({ data: [] }));
+  consultas.push(verPerms ? clienteSupabase.from('grupo_permissoes').select('grupo_id,chave') : Promise.resolve({ data: [] }));
+  const [cad, grp, cat, gp] = await Promise.all(consultas);
+  if (!cad.error) admCadastros = cad.data || [];
+  admGrupos = grp.error ? [] : (grp.data || []);
+  admCatalogo = cat.error ? [] : (cat.data || []);
+  admPermsPorGrupo = new Map();
+  (gp.error ? [] : (gp.data || [])).forEach(r => {
+    if (!admPermsPorGrupo.has(r.grupo_id)) admPermsPorGrupo.set(r.grupo_id, new Set());
+    admPermsPorGrupo.get(r.grupo_id).add(r.chave);
+  });
+
+  // Prioridades ativas, na ordem do cadastro, com a cor escolhida
+  const prios = cadItens('prioridade', true);
+  if (prios.length) {
+    CORES_PRIORIDADE = {};
+    prios.forEach(p => { CORES_PRIORIDADE[p.nome] = (ADM_CORES[p.cor] || ADM_CORES.cinza).classe; });
+  }
+}
+
+// Itens de uma lista do cadastro, na ordem definida
+function cadItens(lista, somenteAtivos = false) {
+  return admCadastros.filter(c => c.lista === lista && (!somenteAtivos || c.ativo))
+    .sort((a, b) => (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+// Nomes ativos de uma lista (menus de motivo, cargos, formas de pagamento...)
+function cadNomes(lista) {
+  return cadItens(lista, true).map(c => c.nome);
+}
+// Peso da prioridade para ordenar (0 = mais urgente); desconhecida vai para o fim
+function cadPesoPrioridade(nome) {
+  const i = Object.keys(CORES_PRIORIDADE).indexOf(nome);
+  return i < 0 ? 99 : i;
+}
+
+// ---------- Estrutura da aba ----------
+function admSubAbasPermitidas() {
+  const cad = ADM_LISTAS.some(l => pode(`cad_${l.lista}.ver`));
+  return [
+    { id: 'usuarios', rotulo: '👤 Usuários e acessos', ok: pode('usuarios.ver') },
+    { id: 'grupos', rotulo: '🛡 Grupos e permissões', ok: pode('grupos.ver') },
+    { id: 'cadastros', rotulo: '🗂 Cadastros', ok: cad },
+    { id: 'auditoria', rotulo: '📜 Log de auditoria', ok: pode('auditoria.ver') }
+  ].filter(s => s.ok);
+}
+
+function admIrPara(sub) {
+  admSubAba = sub;
+  navegarGestor('admin');
+}
+
+function admAbrir() {
+  const subs = admSubAbasPermitidas();
+  if (!subs.some(s => s.id === admSubAba)) admSubAba = subs.length ? subs[0].id : '';
+  const sec = document.getElementById('gestor-secao-admin');
+  sec.innerHTML = `
+    <div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <div class="flex flex-wrap justify-between items-end gap-3">
+        <div>
+          <h2 class="text-lg font-black text-neutral-900">Admin & Configuração</h2>
+          <p class="text-xs text-neutral-500">Usuários, grupos de acesso com permissões, cadastros da ferramenta e o registro de tudo o que foi feito.</p>
+        </div>
+        <span class="text-[11px] text-neutral-500">Seu grupo: <strong class="text-neutral-900">${escaparHtml(grupoLogado)}</strong></span>
+      </div>
+      <div class="mt-4 flex flex-wrap gap-2 text-xs font-bold" role="tablist">
+        ${subs.map(s => `<button type="button" role="tab" aria-selected="${s.id === admSubAba}" onclick="admTrocarSub('${s.id}')"
+          class="px-3 py-1.5 rounded border ${s.id === admSubAba ? 'bg-neutral-900 text-white border-neutral-900' : 'border-neutral-300 text-neutral-700 hover:bg-neutral-100'}">${s.rotulo}${s.id === 'usuarios' && admQtdPendentes() ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-[10px]">${admQtdPendentes()}</span>` : ''}</button>`).join('')}
+      </div>
+    </div>
+    <div id="adm-conteudo"></div>`;
+  admRenderizar();
+}
+
+function admTrocarSub(id) {
+  admSubAba = id;
+  admAbrir();
+}
+
+function admQtdPendentes() {
+  return podeAlgum('usuarios.inserir', 'usuarios.excluir') ? solicitacoesPendentes().length : 0;
+}
+
+function admRenderizar() {
+  const alvo = document.getElementById('adm-conteudo');
+  if (!alvo) return;
+  if (admSubAba === 'usuarios') admRenderUsuarios(alvo);
+  else if (admSubAba === 'grupos') admRenderGrupos(alvo);
+  else if (admSubAba === 'cadastros') admRenderCadastros(alvo);
+  else if (admSubAba === 'auditoria') admRenderAuditoria(alvo);
+  else alvo.innerHTML = '<p class="text-xs text-neutral-500">Seu grupo não tem acesso a nenhuma área de administração.</p>';
+}
+
+// Chamado após recarregar os dados (só redesenha se a aba estiver aberta)
+function admAoAtualizarDados() {
+  const sec = document.getElementById('gestor-secao-admin');
+  if (!sec || sec.classList.contains('hidden')) return;
+  if (admSubAba === 'auditoria') return; // o log tem filtros próprios: não recarrega sozinho
+  // Não atrapalha quem está digitando na busca
+  const foco = document.activeElement;
+  if (foco && sec.contains(foco) && /INPUT|SELECT|TEXTAREA/.test(foco.tagName)) return;
+  admAbrir();
+}
+
+// ---------- Modal genérico ----------
+function admGarantirModal() {
+  if (document.getElementById('admModal')) return;
+  document.body.insertAdjacentHTML('beforeend', `
+  <div id="admModal" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-[56] flex items-center justify-center p-4">
+    <div id="admModalCaixa" class="bg-white rounded-xl w-full p-6 shadow-2xl border-t-4 border-red-600 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <h3 id="admModalTitulo" class="text-base font-black text-neutral-900 mb-3"></h3>
+      <form id="admModalForm" onsubmit="admEnviarModal(event)" class="text-xs space-y-3"></form>
+    </div>
+  </div>`);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !document.getElementById('admModal').classList.contains('hidden')
+        && document.getElementById('modalDialogo').classList.contains('hidden')) admFecharModal();
+  });
+}
+
+function admAbrirModal(titulo, corpoHtml, aoEnviar, { largura = 'max-w-lg', rotuloSalvar = 'Salvar', somenteLeitura = false } = {}) {
+  admGarantirModal();
+  document.getElementById('admModalCaixa').className = `bg-white rounded-xl w-full ${largura} p-6 shadow-2xl border-t-4 border-red-600 max-h-[92vh] overflow-y-auto custom-scrollbar`;
+  document.getElementById('admModalTitulo').textContent = titulo;
+  document.getElementById('admModalForm').innerHTML = corpoHtml + `
+    <div class="flex justify-end gap-2 pt-3 border-t">
+      <button type="button" onclick="admFecharModal()" class="px-3 py-1.5 border rounded font-bold">${somenteLeitura ? 'Fechar' : 'Cancelar'}</button>
+      ${somenteLeitura ? '' : `<button type="submit" class="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded font-black">${rotuloSalvar}</button>`}
+    </div>`;
+  admModalSubmit = aoEnviar;
+  document.getElementById('admModal').classList.remove('hidden');
+  const primeiro = document.querySelector('#admModalForm input:not([type=checkbox]):not([disabled]), #admModalForm select:not([disabled]), #admModalForm textarea');
+  if (primeiro) primeiro.focus();
+}
+
+function admFecharModal() {
+  const m = document.getElementById('admModal');
+  if (m) m.classList.add('hidden');
+  admModalSubmit = null;
+}
+
+async function admEnviarModal(e) {
+  e.preventDefault();
+  if (!admModalSubmit) return;
+  await comBotaoOcupado(e, async () => {
+    const ok = await admModalSubmit(new FormData(e.target), e.target);
+    if (ok !== false) admFecharModal();
+  });
+}
+
+const admCampo = 'w-full border border-neutral-300 rounded p-2 outline-none focus:ring-2 focus:ring-red-600';
+const admRotulo = (para, texto) => `<label for="${para}" class="block font-bold uppercase text-neutral-700 mb-1">${texto}</label>`;
+const admBtn = (rotulo, acao, estilo = 'border border-neutral-300 text-neutral-800 hover:bg-neutral-100') =>
+  `<button type="button" onclick="${acao}" class="px-2 py-1 rounded text-[11px] font-bold whitespace-nowrap ${estilo}">${rotulo}</button>`;
+
+// ---------- 1. Usuários e acessos ----------
+function admRenderUsuarios(alvo) {
+  const pendentes = pode('usuarios.ver') ? solicitacoesPendentes() : [];
+  const busca = admBuscaUsuarios.trim().toLocaleLowerCase('pt-BR');
+  const lista = usuarios.filter(u => !u.solicitacao_pendente)
+    .filter(u => admFiltroGrupo === 'todos' || (admFiltroGrupo === 'sem' ? !u.grupoId : u.grupoId === admFiltroGrupo))
+    .filter(u => !busca || [u.nome, u.email, u.cargo, u.grupoNome].some(x => String(x || '').toLocaleLowerCase('pt-BR').includes(busca)))
+    .sort((a, b) => (a.status === 'ativo' ? 0 : 1) - (b.status === 'ativo' ? 0 : 1) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const grupos = [...new Map(usuarios.filter(u => u.grupoId).map(u => [u.grupoId, u.grupoNome])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+
+  const htmlPendentes = pendentes.length === 0 ? '' : `
+    <div class="glass-card p-5 rounded-xl border border-amber-300">
+      <h3 class="text-sm font-black text-neutral-900 border-b border-neutral-200 pb-2 mb-2">Solicitações de acesso (${pendentes.length})</h3>
+      <div class="divide-y divide-neutral-200">
+        ${pendentes.map(u => `
+          <div class="py-3 flex flex-wrap justify-between items-center gap-3 text-xs">
+            <div class="min-w-0">
+              <p class="font-black text-sm text-neutral-900 break-words">${escaparHtml(u.nome)}</p>
+              <p class="text-neutral-600 break-all">${escaparHtml(u.email)}</p>
+              <p class="text-neutral-500">${escaparHtml(u.cargo)} · ${escaparHtml(u.modelo_contratacao)}${u.solicitado_em ? ` · solicitado em ${fmtDataHora(u.solicitado_em)}` : ''}</p>
+            </div>
+            <div class="flex gap-2">
+              ${pode('usuarios.excluir') ? `<button type="button" onclick="recusarSolicitacaoAcesso('${u.id}')" class="px-3 py-1.5 border border-red-300 text-red-700 hover:bg-red-50 rounded font-bold">Recusar</button>` : ''}
+              ${pode('usuarios.inserir') ? `<button type="button" onclick="aprovarSolicitacaoAcesso('${u.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold">Aprovar</button>` : ''}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  const linhas = lista.map(u => {
+    const abertas = tarefas.filter(t => t.colaboradorId === u.id && t.status !== 'Concluído').length;
+    const eu = u.id === usuarioLogado.id;
+    const protegido = u.administrador && !ehAdministrador; // só administradores mexem em administradores
+    const acoes = [
+      pode('usuarios.alterar') && !protegido ? admBtn('✎ Editar', `admEditarUsuario('${u.id}')`) : '',
+      pode('usuarios.alterar') && !protegido && u.auth_uid ? admBtn('🔑 Senha', `abrirResetSenha('${u.id}')`) : '',
+      pode('atividades.transferir') && abertas > 0 ? admBtn(`⇄ Transferir (${abertas})`, `transferirAtividadesUsuario('${u.id}')`) : '',
+      pode('usuarios.alterar') && !protegido && !eu
+        ? admBtn(u.status === 'ativo' ? 'Bloquear' : 'Desbloquear', `alternarBloqueioUsuario('${u.id}')`,
+          u.status === 'ativo' ? 'border border-amber-400 text-amber-700 hover:bg-amber-50' : 'border border-emerald-400 text-emerald-700 hover:bg-emerald-50')
+        : ''
+    ].filter(Boolean).join(' ');
+    return `
+      <tr class="hover:bg-neutral-50 border-b border-neutral-100">
+        <td class="p-3 font-bold text-neutral-900">${escaparHtml(u.nome)}${eu ? ' <span class="text-[10px] text-neutral-400">(você)</span>' : ''}</td>
+        <td class="p-3 text-neutral-600 break-all">${escaparHtml(u.email || '—')}</td>
+        <td class="p-3 text-neutral-700">${escaparHtml(u.cargo || '—')}</td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-200">${escaparHtml(u.modelo_contratacao || '—')}</span></td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-black ${u.administrador ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-800'}">${escaparHtml(u.grupoNome || 'Sem grupo')}</span></td>
+        <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-black ${u.status === 'ativo' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${escaparHtml(String(u.status || '').toUpperCase())}</span>${u.trocar_senha ? ' <span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-100 text-amber-800 whitespace-nowrap">TROCA DE SENHA PENDENTE</span>' : ''}</td>
+        <td class="p-3 text-center font-bold ${abertas && u.status !== 'ativo' ? 'text-red-700' : 'text-neutral-800'}">${abertas || '<span class="text-neutral-300">0</span>'}</td>
+        <td class="p-3 text-right whitespace-nowrap">${acoes || '<span class="text-neutral-400 text-[10px]">-</span>'}</td>
+      </tr>`;
+  }).join('');
+
+  alvo.innerHTML = `
+    <div class="space-y-4">
+      ${htmlPendentes}
+      <div class="glass-card p-5 rounded-xl border border-neutral-200">
+        <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
+          <div>
+            <h3 class="text-sm font-black text-neutral-900">Usuários (${lista.length})</h3>
+            <p class="text-[11px] text-neutral-500">As permissões vêm do grupo de cada pessoa. Para mudar o que alguém pode fazer, troque o grupo ou ajuste as permissões do grupo.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="search" value="${escaparHtml(admBuscaUsuarios)}" oninput="admBuscaUsuarios=this.value; admRenderUsuariosMantendoFoco()" id="admBuscaUsuarios" placeholder="Buscar nome, e-mail, cargo..." class="border border-neutral-300 rounded p-2 text-xs w-56">
+            <select onchange="admFiltroGrupo=this.value; admRenderizar()" aria-label="Filtrar por grupo" class="border border-neutral-300 rounded p-2 text-xs">
+              <option value="todos">Todos os grupos</option>
+              ${grupos.map(([id, nome]) => `<option value="${id}" ${admFiltroGrupo === id ? 'selected' : ''}>${escaparHtml(nome)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left text-xs">
+            <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200">
+              <tr><th class="p-3">Nome</th><th class="p-3">E-mail</th><th class="p-3">Cargo</th><th class="p-3">Contrato</th><th class="p-3">Grupo</th><th class="p-3">Status</th><th class="p-3 text-center">Abertas</th><th class="p-3 text-right">Ações</th></tr>
+            </thead>
+            <tbody>${linhas || '<tr><td colspan="8" class="p-4 text-center text-neutral-400">Nenhum usuário encontrado.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+function admRenderUsuariosMantendoFoco() {
+  const campo = document.getElementById('admBuscaUsuarios');
+  const pos = campo ? campo.selectionStart : null;
+  admRenderizar();
+  const novo = document.getElementById('admBuscaUsuarios');
+  if (novo) { novo.focus(); if (pos !== null) novo.setSelectionRange(pos, pos); }
+}
+
+function admEditarUsuario(id) {
+  if (!exigirPermissao('usuarios.alterar')) return;
+  const u = usuarios.find(x => x.id === id);
+  if (!u) return;
+  const cargos = cadNomes('cargo');
+  if (u.cargo && !cargos.includes(u.cargo)) cargos.unshift(u.cargo);
+  const grupos = admGrupos.filter(g => !g.administrador || ehAdministrador || g.id === u.grupoId);
+  const contratos = ADM_CONTRATOS.includes(u.modelo_contratacao) || !u.modelo_contratacao ? ADM_CONTRATOS : [u.modelo_contratacao, ...ADM_CONTRATOS];
+  admAbrirModal(`Editar ${u.nome}`, `
+    <p class="text-neutral-500 break-all">${escaparHtml(u.email || '')}</p>
+    <div>${admRotulo('admUsrNome', 'Nome *')}<input id="admUsrNome" name="nome" required maxlength="120" value="${escaparHtml(u.nome)}" class="${admCampo}"></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>${admRotulo('admUsrCargo', 'Cargo *')}<select id="admUsrCargo" name="cargo" required class="${admCampo}">
+        ${cargos.map(c => `<option ${c === u.cargo ? 'selected' : ''}>${escaparHtml(c)}</option>`).join('')}</select></div>
+      <div>${admRotulo('admUsrContrato', 'Contrato *')}<select id="admUsrContrato" name="modelo" required class="${admCampo}">
+        ${contratos.map(c => `<option ${c === u.modelo_contratacao ? 'selected' : ''}>${escaparHtml(c)}</option>`).join('')}</select></div>
+    </div>
+    <div>${admRotulo('admUsrGrupo', 'Grupo de acesso *')}<select id="admUsrGrupo" name="grupo" required class="${admCampo}">
+      ${grupos.map(g => `<option value="${g.id}" ${g.id === u.grupoId ? 'selected' : ''}>${escaparHtml(g.nome)}${g.administrador ? ' (acesso total)' : ''}</option>`).join('')}</select>
+      <p class="mt-1 text-[11px] text-neutral-500">A troca de grupo vale no próximo carregamento da plataforma da pessoa.</p></div>`,
+    async (fd) => {
+      const { error } = await clienteSupabase.rpc('alterar_usuario', {
+        p_usuario_id: u.id, p_nome: fd.get('nome'), p_cargo: fd.get('cargo'), p_modelo: fd.get('modelo'), p_grupo_id: fd.get('grupo')
+      });
+      if (error) { notificar(`Não foi possível salvar: ${mensagemErro(error)}`, 'erro'); return false; }
+      notificar(`Cadastro de ${fd.get('nome')} atualizado.`);
+      await recarregarDados();
+      if (u.id === usuarioLogado.id) await verificarSessao(); // a própria troca de grupo muda o que a pessoa vê
+    });
+}
+
+// ---------- 2. Grupos e permissões ----------
+function admRenderGrupos(alvo) {
+  const membros = id => usuarios.filter(u => u.grupoId === id && !u.solicitacao_pendente);
+  const cards = [...admGrupos].sort((a, b) => (b.administrador - a.administrador) || a.nome.localeCompare(b.nome, 'pt-BR')).map(g => {
+    const m = membros(g.id);
+    const perms = g.administrador ? admCatalogo.length : (admPermsPorGrupo.get(g.id) || new Set()).size;
+    const podeEditar = pode('grupos.alterar') && (!g.administrador || ehAdministrador);
+    return `
+      <div class="border ${g.administrador ? 'border-red-300 bg-red-50/40' : 'border-neutral-200 bg-white'} rounded-xl p-4 flex flex-col gap-2">
+        <div class="flex justify-between items-start gap-2">
+          <h4 class="font-black text-sm text-neutral-900">${escaparHtml(g.nome)}</h4>
+          ${g.administrador ? '<span class="px-2 py-0.5 rounded text-[10px] font-black bg-red-600 text-white">ACESSO TOTAL</span>' : `<span class="text-[10px] font-bold text-neutral-500">${perms} permiss${perms === 1 ? 'ão' : 'ões'}</span>`}
+        </div>
+        <p class="text-[11px] text-neutral-600 min-h-[2rem]">${escaparHtml(g.descricao || 'Sem descrição.')}</p>
+        <p class="text-[11px] text-neutral-500"><strong class="text-neutral-800">${m.length}</strong> usuário(s)${m.length ? ': ' + m.slice(0, 4).map(u => escaparHtml(u.nome)).join(', ') + (m.length > 4 ? '…' : '') : ''}</p>
+        <div class="flex flex-wrap gap-2 mt-auto pt-2 border-t border-neutral-100">
+          ${admBtn(podeEditar ? '✎ Editar permissões' : '👁 Ver permissões', `admEditarGrupo('${g.id}')`)}
+          ${pode('grupos.inserir') && !g.administrador ? admBtn('⧉ Duplicar', `admEditarGrupo(null, '${g.id}')`) : ''}
+          ${pode('grupos.excluir') && !g.administrador ? admBtn('Excluir', `admExcluirGrupo('${g.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50 ml-auto') : ''}
+        </div>
+      </div>`;
+  }).join('');
+  alvo.innerHTML = `
+    <div class="glass-card p-5 rounded-xl border border-neutral-200 space-y-4">
+      <div class="flex flex-wrap justify-between items-end gap-3">
+        <div>
+          <h3 class="text-sm font-black text-neutral-900">Grupos de acesso</h3>
+          <p class="text-[11px] text-neutral-500">Cada usuário pertence a um grupo. Defina, por grupo, o que pode ser visualizado, inserido, alterado ou excluído em cada parte da ferramenta, além das ações especiais (transferir, aprovar...).</p>
+        </div>
+        ${pode('grupos.inserir') ? `<button type="button" onclick="admEditarGrupo(null)" class="px-4 py-2 bg-black text-white rounded text-xs font-bold">+ Novo grupo</button>` : ''}
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${cards || '<p class="text-xs text-neutral-400">Nenhum grupo.</p>'}</div>
+    </div>`;
+}
+
+// Monta a matriz de permissões: módulo → recurso → ações
+function admMatrizHtml(selecionadas, { bloqueado, administrador }) {
+  if (administrador) {
+    return `<div class="p-4 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900">
+      <strong>Acesso total.</strong> O grupo Administradores tem todas as permissões, inclusive as que forem criadas no futuro. Ele não pode ser excluído e precisa ter ao menos um usuário ativo.</div>`;
+  }
+  const modulos = [];
+  admCatalogo.forEach(p => {
+    let m = modulos.find(x => x.nome === p.modulo);
+    if (!m) { m = { nome: p.modulo, recursos: [] }; modulos.push(m); }
+    let r = m.recursos.find(x => x.recurso === p.recurso);
+    if (!r) { r = { recurso: p.recurso, rotulo: p.rotulo_recurso, itens: [] }; m.recursos.push(r); }
+    r.itens.push(p);
+  });
+  // Quem não é administrador só concede o que também tem (pode remover qualquer uma)
+  const travada = chave => bloqueado || (!ehAdministrador && !pode(chave) && !selecionadas.has(chave));
+  const caixa = p => `<input type="checkbox" name="perm" value="${p.chave}" ${selecionadas.has(p.chave) ? 'checked' : ''} ${travada(p.chave) ? 'disabled' : ''}
+      onchange="admAoMarcarPermissao(this)" data-recurso="${p.recurso}" data-acao="${p.acao}" title="${escaparHtml(p.descricao)}" aria-label="${escaparHtml(p.descricao)}" class="w-4 h-4 accent-red-600">`;
+
+  return modulos.map(m => {
+    const comuns = m.recursos.filter(r => r.itens.some(i => i.acao !== 'especial'));
+    const especiais = m.recursos.flatMap(r => r.itens.filter(i => i.acao === 'especial'));
+    return `
+      <fieldset class="border border-neutral-200 rounded-lg p-3">
+        <legend class="px-1 text-[11px] font-black uppercase text-neutral-700">${escaparHtml(m.nome)}
+          ${bloqueado ? '' : `<button type="button" onclick="admMarcarModulo(this, true)" class="ml-2 text-[10px] font-bold text-red-700 hover:underline normal-case">marcar tudo</button>
+          <button type="button" onclick="admMarcarModulo(this, false)" class="ml-1 text-[10px] font-bold text-neutral-500 hover:underline normal-case">limpar</button>`}</legend>
+        ${comuns.length ? `
+        <div class="overflow-x-auto">
+          <table class="w-full text-[11px]">
+            <thead><tr class="text-[10px] uppercase text-neutral-500"><th class="text-left py-1 pr-2">Item</th>${ADM_ACOES.map(a => `<th class="py-1 px-2 text-center w-20">${a.rotulo}</th>`).join('')}</tr></thead>
+            <tbody class="divide-y divide-neutral-100">
+              ${comuns.map(r => `
+                <tr>
+                  <td class="py-1.5 pr-2 font-semibold text-neutral-800">${escaparHtml(r.rotulo)}</td>
+                  ${ADM_ACOES.map(a => { const p = r.itens.find(i => i.acao === a.acao); return `<td class="py-1.5 px-2 text-center">${p ? caixa(p) : '<span class="text-neutral-300">—</span>'}</td>`; }).join('')}
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : ''}
+        ${especiais.length ? `
+        <div class="mt-2 space-y-1.5">
+          <p class="text-[10px] uppercase font-bold text-neutral-500">Ações especiais</p>
+          ${especiais.map(p => `<label class="flex items-start gap-2 text-[11px] text-neutral-800">${caixa(p)}<span>${escaparHtml(p.descricao)}</span></label>`).join('')}
+        </div>` : ''}
+      </fieldset>`;
+  }).join('');
+}
+
+// Inserir/alterar/excluir pressupõe visualizar: marca "ver" junto; desmarcar "ver" limpa o resto
+function admAoMarcarPermissao(caixa) {
+  const form = caixa.form;
+  const recurso = caixa.dataset.recurso;
+  const doRecurso = acao => form.querySelector(`input[name=perm][data-recurso="${recurso}"][data-acao="${acao}"]`);
+  if (caixa.checked && ['inserir', 'alterar', 'excluir'].includes(caixa.dataset.acao)) {
+    const ver = doRecurso('ver');
+    if (ver && !ver.disabled) ver.checked = true;
+  }
+  if (!caixa.checked && caixa.dataset.acao === 'ver') {
+    ['inserir', 'alterar', 'excluir'].forEach(a => { const c = doRecurso(a); if (c && !c.disabled) c.checked = false; });
+  }
+}
+
+function admMarcarModulo(botao, marcar) {
+  botao.closest('fieldset').querySelectorAll('input[name=perm]:not([disabled])').forEach(c => { c.checked = marcar; });
+}
+
+function admEditarGrupo(id, copiarDe = null) {
+  const g = id ? admGrupos.find(x => x.id === id) : null;
+  if (id && !g) return;
+  if (!id && !exigirPermissao('grupos.inserir')) return;
+  const origem = copiarDe ? admGrupos.find(x => x.id === copiarDe) : null;
+  const editavel = g ? pode('grupos.alterar') && (!g.administrador || ehAdministrador) : true;
+  const selecionadas = new Set(admPermsPorGrupo.get((g || origem || {}).id) || []);
+  const nome = g ? g.nome : (origem ? `${origem.nome} (cópia)` : '');
+  const descricao = g ? (g.descricao || '') : (origem ? (origem.descricao || '') : '');
+  const ro = editavel ? '' : 'disabled';
+
+  admAbrirModal(g ? (editavel ? `Editar grupo: ${g.nome}` : `Permissões do grupo ${g.nome}`) : 'Novo grupo', `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div>${admRotulo('admGrpNome', 'Nome do grupo *')}<input id="admGrpNome" name="nome" required maxlength="80" value="${escaparHtml(nome)}" ${ro} class="${admCampo}"></div>
+      <div class="md:col-span-2">${admRotulo('admGrpDesc', 'Descrição')}<input id="admGrpDesc" name="descricao" maxlength="500" value="${escaparHtml(descricao)}" ${ro} placeholder="Para quem é este grupo" class="${admCampo}"></div>
+    </div>
+    ${!ehAdministrador && editavel ? '<p class="text-[11px] text-amber-700">Você só pode conceder permissões que o seu próprio grupo tem (as demais aparecem desabilitadas).</p>' : ''}
+    <div class="space-y-3">${admMatrizHtml(selecionadas, { bloqueado: !editavel, administrador: g && g.administrador })}</div>
+    <p class="text-[11px] text-neutral-500">Toda alteração de grupo e de permissão fica registrada no log de auditoria. As mudanças valem no próximo carregamento da plataforma de cada usuário.</p>`,
+    async (fd) => {
+      const perms = fd.getAll('perm');
+      // Caixas desabilitadas e marcadas (permissões que a pessoa não pode mexer) não vêm no formulário: preserva
+      document.querySelectorAll('#admModalForm input[name=perm][disabled]:checked').forEach(c => perms.push(c.value));
+      const { error } = await clienteSupabase.rpc('salvar_grupo', {
+        p_grupo_id: g ? g.id : null, p_nome: fd.get('nome'), p_descricao: fd.get('descricao') || null, p_permissoes: [...new Set(perms)]
+      });
+      if (error) {
+        notificar(error.code === '23505' ? 'Já existe um grupo com esse nome.' : `Não foi possível salvar o grupo: ${mensagemErro(error)}`, 'erro');
+        return false;
+      }
+      notificar(g ? `Grupo "${fd.get('nome')}" atualizado.` : `Grupo "${fd.get('nome')}" criado.`);
+      await recarregarDados();
+      if (g && g.id === usuarioLogado.grupoId) await verificarSessao(); // o próprio grupo mudou: reaplica as permissões
+    },
+    { largura: 'max-w-4xl', rotuloSalvar: g ? 'Salvar grupo' : 'Criar grupo', somenteLeitura: !editavel });
+}
+
+async function admExcluirGrupo(id) {
+  if (!exigirPermissao('grupos.excluir')) return;
+  const g = admGrupos.find(x => x.id === id);
+  if (!g) return;
+  const qtd = usuarios.filter(u => u.grupoId === id).length;
+  if (qtd > 0) {
+    await abrirDialogo({ titulo: 'Não é possível excluir', mensagem: `O grupo "${g.nome}" tem ${qtd} usuário(s). Mude-os de grupo antes de excluir.`, botoes: [{ rotulo: 'Entendi', valor: null }] });
+    return;
+  }
+  const r = await abrirDialogo({
+    titulo: 'Excluir grupo?',
+    mensagem: `"${g.nome}" e suas permissões serão excluídos. Esta ação fica registrada no log de auditoria.`,
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { error } = await clienteSupabase.rpc('excluir_grupo', { p_grupo_id: id });
+  if (error) { notificar(`Não foi possível excluir: ${mensagemErro(error)}`, 'erro'); return; }
+  notificar('Grupo excluído.');
+  await recarregarDados();
+}
+
+// ---------- 3. Cadastros ----------
+function admRenderCadastros(alvo) {
+  const listas = ADM_LISTAS.filter(l => pode(`cad_${l.lista}.ver`));
+  if (!listas.some(l => l.lista === admCadLista)) admCadLista = listas.length ? listas[0].lista : '';
+  const meta = ADM_LISTAS.find(l => l.lista === admCadLista);
+  const contagem = l => l === 'tipos_gasto' ? tiposGasto.length : cadItens(l).length;
+
+  alvo.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <nav class="glass-card p-3 rounded-xl border border-neutral-200 space-y-1 h-max" aria-label="Listas de cadastro">
+        ${listas.map(l => `<button type="button" onclick="admCadLista='${l.lista}'; admRenderizar()"
+          class="w-full text-left px-3 py-2 rounded text-xs font-bold flex justify-between gap-2 ${l.lista === admCadLista ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}">
+          <span>${escaparHtml(l.rotulo)}</span><span class="opacity-60">${contagem(l.lista)}</span></button>`).join('')}
+      </nav>
+      <div class="lg:col-span-3 glass-card p-5 rounded-xl border border-neutral-200">
+        ${meta ? (meta.lista === 'tipos_gasto' ? admHtmlTiposGasto(meta) : admHtmlLista(meta)) : ''}
+      </div>
+    </div>`;
+}
+
+function admHtmlFormNovo(meta, extra = '') {
+  if (!pode(`cad_${meta.lista}.inserir`)) return '';
+  return `
+    <form onsubmit="admCadAdicionar(event)" class="flex flex-wrap gap-2 items-end mb-4">
+      <div class="flex-1 min-w-[12rem]">
+        <label for="admCadNovo" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Novo item</label>
+        <input id="admCadNovo" required maxlength="120" placeholder="Nome do item" class="${admCampo} text-xs">
+      </div>
+      ${extra}
+      <button type="submit" class="px-4 py-2 bg-black text-white rounded text-xs font-bold">+ Adicionar</button>
+    </form>`;
+}
+
+function admHtmlLista(meta) {
+  const itens = cadItens(meta.lista);
+  const alterar = pode(`cad_${meta.lista}.alterar`);
+  const excluir = pode(`cad_${meta.lista}.excluir`);
+  const prio = meta.lista === 'prioridade';
+  const seletorCor = (nome, atual, extra = '') => `<select ${nome ? `name="${nome}" id="${nome}"` : ''} ${extra} aria-label="Cor" class="border border-neutral-300 rounded p-2 text-xs">
+      ${Object.entries(ADM_CORES).map(([k, c]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${c.rotulo}</option>`).join('')}</select>`;
+  return `
+    <div class="mb-3">
+      <h3 class="text-sm font-black text-neutral-900">${escaparHtml(meta.rotulo)}</h3>
+      <p class="text-[11px] text-neutral-500">${escaparHtml(meta.ajuda)} Itens desativados deixam de aparecer nos menus, mas continuam no histórico.</p>
+    </div>
+    ${admHtmlFormNovo(meta, prio ? `<div><label for="admCadNovaCor" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Cor</label>${seletorCor('admCadNovaCor', 'cinza')}</div>` : '')}
+    <ul class="divide-y divide-neutral-100 border border-neutral-200 rounded-lg">
+      ${itens.map((c, i) => `
+        <li class="p-2.5 flex flex-wrap items-center gap-2 text-xs ${c.ativo ? '' : 'bg-neutral-50'}">
+          ${alterar ? `<span class="flex flex-col">
+            <button type="button" onclick="admCadMover('${c.id}', -1)" ${i === 0 ? 'disabled' : ''} aria-label="Subir" class="px-1 leading-none text-neutral-500 hover:text-black disabled:opacity-20">▲</button>
+            <button type="button" onclick="admCadMover('${c.id}', 1)" ${i === itens.length - 1 ? 'disabled' : ''} aria-label="Descer" class="px-1 leading-none text-neutral-500 hover:text-black disabled:opacity-20">▼</button>
+          </span>` : ''}
+          <span class="font-semibold ${c.ativo ? 'text-neutral-900' : 'text-neutral-400 line-through'} flex-1 min-w-0 break-words">
+            ${prio ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded mr-1 ${(ADM_CORES[c.cor] || ADM_CORES.cinza).classe}">${escaparHtml(c.nome).toUpperCase()}</span>` : escaparHtml(c.nome)}
+          </span>
+          ${c.ativo ? '' : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600">INATIVO</span>'}
+          ${prio && alterar ? seletorCor('', c.cor || 'cinza', `onchange="admCadSalvar('${c.id}', { cor: this.value })"`) : ''}
+          ${alterar ? admBtn('✎ Renomear', `admCadRenomear('${c.id}')`) : ''}
+          ${alterar ? admBtn(c.ativo ? 'Desativar' : 'Ativar', `admCadSalvar('${c.id}', { ativo: ${!c.ativo} })`, c.ativo ? 'border border-amber-400 text-amber-700 hover:bg-amber-50' : 'border border-emerald-400 text-emerald-700 hover:bg-emerald-50') : ''}
+          ${excluir ? admBtn('Excluir', `admCadExcluir('${c.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50') : ''}
+        </li>`).join('') || '<li class="p-4 text-center text-xs text-neutral-400">Nenhum item cadastrado.</li>'}
+    </ul>`;
+}
+
+function admHtmlTiposGasto(meta) {
+  const alterar = pode('cad_tipos_gasto.alterar');
+  const excluir = pode('cad_tipos_gasto.excluir');
+  return `
+    <div class="mb-3">
+      <h3 class="text-sm font-black text-neutral-900">${escaparHtml(meta.rotulo)}</h3>
+      <p class="text-[11px] text-neutral-500">${escaparHtml(meta.ajuda)} Tipos já usados em compras ou gastos não podem ser excluídos.</p>
+    </div>
+    ${admHtmlFormNovo(meta)}
+    <ul class="divide-y divide-neutral-100 border border-neutral-200 rounded-lg">
+      ${tiposGasto.map(t => `
+        <li class="p-2.5 flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-neutral-900 flex-1 min-w-0 break-words">${escaparHtml(t.nome)}</span>
+          ${alterar ? admBtn('✎ Renomear', `admTipoRenomear('${t.id}')`) : ''}
+          ${excluir ? admBtn('Excluir', `admTipoExcluir('${t.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50') : ''}
+        </li>`).join('') || '<li class="p-4 text-center text-xs text-neutral-400">Nenhum tipo de gasto cadastrado.</li>'}
+    </ul>`;
+}
+
+// Listas cujo nome é gravado em outros registros: renomear recarrega tudo
+const ADM_LISTAS_PROPAGADAS = ['prioridade', 'cargo', 'forma_pagamento'];
+
+async function admCadDepoisDeGravar(lista) {
+  if (ADM_LISTAS_PROPAGADAS.includes(lista)) await recarregarDados();
+  else { await admCarregarCadastros(); admRenderizar(); }
+}
+
+function admErroCadastro(error) {
+  return error.code === '23505' ? 'Já existe um item com esse nome nesta lista.' : mensagemErro(error);
+}
+
+async function admCadAdicionar(e) {
+  e.preventDefault();
+  const lista = admCadLista;
+  const nome = document.getElementById('admCadNovo').value.trim().replace(/\s+/g, ' ');
+  if (!nome) return;
+  await comBotaoOcupado(e, async () => {
+    let error;
+    if (lista === 'tipos_gasto') {
+      ({ error } = await clienteSupabase.from('tipos_gasto').insert({ nome }));
+    } else {
+      const ordem = Math.max(0, ...cadItens(lista).map(c => c.ordem || 0)) + 1;
+      const registro = { lista, nome, ordem };
+      if (lista === 'prioridade') registro.cor = document.getElementById('admCadNovaCor').value;
+      ({ error } = await clienteSupabase.from('cadastro_opcoes').insert(registro));
+    }
+    if (error) { notificar(`Não foi possível adicionar: ${admErroCadastro(error)}`, 'erro'); return; }
+    notificar(`"${nome}" adicionado.`);
+    if (lista === 'tipos_gasto') await recarregarDados();
+    else await admCadDepoisDeGravar(lista);
+  });
+}
+
+async function admCadSalvar(id, campos) {
+  const c = admCadastros.find(x => x.id === id);
+  if (!c) return false;
+  const { data, error } = await clienteSupabase.from('cadastro_opcoes').update({ ...campos, atualizado_em: new Date().toISOString() }).eq('id', id).select('id');
+  if (error || !data || !data.length) {
+    notificar(`Não foi possível salvar: ${error ? admErroCadastro(error) : 'sem permissão.'}`, 'erro');
+    admRenderizar();
+    return false;
+  }
+  if ('ativo' in campos) notificar(campos.ativo ? `"${c.nome}" ativado.` : `"${c.nome}" desativado.`);
+  await admCadDepoisDeGravar(c.lista);
+  return true;
+}
+
+function admCadRenomear(id) {
+  const c = admCadastros.find(x => x.id === id);
+  if (!c) return;
+  const aviso = { prioridade: 'As atividades com esta prioridade serão atualizadas.', cargo: 'Os usuários com este cargo serão atualizados.', forma_pagamento: 'As compras e gastos com esta forma de pagamento serão atualizados.' }[c.lista] || 'Registros antigos mantêm o texto original.';
+  admAbrirModal('Renomear item', `
+    <div>${admRotulo('admCadNome', 'Nome *')}<input id="admCadNome" name="nome" required maxlength="120" value="${escaparHtml(c.nome)}" class="${admCampo}"></div>
+    <p class="text-[11px] text-neutral-500">${aviso}</p>`,
+    async (fd) => {
+      const nome = String(fd.get('nome') || '').trim().replace(/\s+/g, ' ');
+      if (!nome || nome === c.nome) return true;
+      const ok = await admCadSalvar(id, { nome });
+      if (ok) notificar(`Renomeado para "${nome}".`);
+      return ok;
+    });
+}
+
+async function admCadMover(id, direcao) {
+  const c = admCadastros.find(x => x.id === id);
+  if (!c) return;
+  const itens = cadItens(c.lista);
+  const i = itens.findIndex(x => x.id === id);
+  const vizinho = itens[i + direcao];
+  if (!vizinho) return;
+  // Renumera a lista inteira (garante ordens distintas) e troca os dois
+  const nova = [...itens];
+  [nova[i], nova[i + direcao]] = [nova[i + direcao], nova[i]];
+  const mudancas = nova.map((x, n) => ({ x, ordem: n + 1 })).filter(({ x, ordem }) => x.ordem !== ordem);
+  for (const { x, ordem } of mudancas) {
+    const { error } = await clienteSupabase.from('cadastro_opcoes').update({ ordem }).eq('id', x.id);
+    if (error) { notificar(`Não foi possível reordenar: ${mensagemErro(error)}`, 'erro'); break; }
+  }
+  await admCadDepoisDeGravar(c.lista);
+}
+
+async function admCadExcluir(id) {
+  const c = admCadastros.find(x => x.id === id);
+  if (!c) return;
+  const r = await abrirDialogo({
+    titulo: 'Excluir item?',
+    mensagem: `"${c.nome}" será excluído da lista. Se ele já foi usado e você quiser apenas tirá-lo dos menus, prefira "Desativar".`,
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { data, error } = await clienteSupabase.from('cadastro_opcoes').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar(`"${c.nome}" excluído.`);
+  await admCadDepoisDeGravar(c.lista);
+}
+
+function admTipoRenomear(id) {
+  const t = tiposGasto.find(x => x.id === id);
+  if (!t) return;
+  admAbrirModal('Renomear tipo de gasto', `
+    <div>${admRotulo('admTipoNome', 'Nome *')}<input id="admTipoNome" name="nome" required maxlength="120" value="${escaparHtml(t.nome)}" class="${admCampo}"></div>`,
+    async (fd) => {
+      const nome = String(fd.get('nome') || '').trim().replace(/\s+/g, ' ');
+      if (!nome || nome === t.nome) return true;
+      const { data, error } = await clienteSupabase.from('tipos_gasto').update({ nome }).eq('id', id).select('id');
+      if (error || !data || !data.length) { notificar(`Não foi possível renomear: ${error ? admErroCadastro(error) : 'sem permissão.'}`, 'erro'); return false; }
+      notificar(`Renomeado para "${nome}".`);
+      await recarregarDados();
+    });
+}
+
+async function admTipoExcluir(id) {
+  const t = tiposGasto.find(x => x.id === id);
+  if (!t) return;
+  const usos = gastos.filter(g => g.tipo === t.nome).length;
+  if (usos > 0) {
+    await abrirDialogo({ titulo: 'Não é possível excluir', mensagem: `"${t.nome}" está em ${usos} gasto(s) e precisa continuar disponível para esse histórico.`, botoes: [{ rotulo: 'Entendi', valor: null }] });
+    return;
+  }
+  const r = await abrirDialogo({
+    titulo: 'Excluir tipo de gasto?',
+    mensagem: `"${t.nome}" deixará de aparecer nas compras.`,
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { data, error } = await clienteSupabase.from('tipos_gasto').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) {
+    notificar(error && error.code === '23503' ? 'Este tipo de gasto foi usado em uma compra ou gasto e não pode ser excluído.' : `Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro');
+    return;
+  }
+  notificar('Tipo de gasto excluído.');
+  await recarregarDados();
+}
+
+// ---------- 4. Log de auditoria ----------
+const ADM_TABELAS = {
+  tarefas: 'Atividades', tarefa_anotacoes: 'Anotações das atividades', tarefa_arquivos: 'Arquivos das atividades',
+  projetos: 'Projetos', pilares_investimento: 'Pilares', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
+  tipos_gasto: 'Tipos de gasto', projeto_kpis: 'KPIs', kpi_afericoes: 'Aferições de KPI', compras: 'Compras', compra_parcelas: 'Parcelas de compras',
+  usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros'
+};
+const ADM_OPERACOES = {
+  INSERT: { rotulo: 'Inclusão', classe: 'bg-emerald-100 text-emerald-800' },
+  UPDATE: { rotulo: 'Alteração', classe: 'bg-sky-100 text-sky-800' },
+  DELETE: { rotulo: 'Exclusão', classe: 'bg-red-100 text-red-800' }
+};
+// Campos técnicos que poluem o log (cronômetro, carimbos de data)
+const ADM_CAMPOS_OCULTOS = new Set(['atualizado_em', 'sessao_iniciada_em', 'tempo_gasto']);
+const ADM_POR_PAGINA = 100;
+
+let admAud = { de: '', ate: '', tabela: '', usuario: '', operacao: '', busca: '', linhas: [], fim: false, carregando: false };
+
+function admRenderAuditoria(alvo) {
+  if (!admAud.de) {
+    const hoje = new Date();
+    const de = new Date(hoje.getTime() - 6 * 86400000);
+    admAud.de = dataLocalISO(de);
+    admAud.ate = dataLocalISO(hoje);
+  }
+  const pessoas = [...usuarios].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opt = (v, r, atual) => `<option value="${v}" ${v === atual ? 'selected' : ''}>${escaparHtml(r)}</option>`;
+  alvo.innerHTML = `
+    <div class="glass-card p-5 rounded-xl border border-neutral-200 space-y-4">
+      <div>
+        <h3 class="text-sm font-black text-neutral-900">Log de auditoria</h3>
+        <p class="text-[11px] text-neutral-500">Registro automático de toda inclusão, alteração e exclusão feita na ferramenta: quem fez, quando e o que mudou.</p>
+      </div>
+      <form onsubmit="event.preventDefault(); admAudBuscar()" class="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs items-end">
+        <div><label for="admAudDe" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">De</label><input id="admAudDe" type="date" value="${admAud.de}" class="${admCampo} text-xs"></div>
+        <div><label for="admAudAte" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Até</label><input id="admAudAte" type="date" value="${admAud.ate}" class="${admCampo} text-xs"></div>
+        <div><label for="admAudTabela" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Área</label><select id="admAudTabela" class="${admCampo} text-xs">
+          <option value="">Todas</option>${Object.entries(ADM_TABELAS).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([k, r]) => opt(k, r, admAud.tabela)).join('')}</select></div>
+        <div><label for="admAudUsuario" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Quem</label><select id="admAudUsuario" class="${admCampo} text-xs">
+          <option value="">Todos</option>${pessoas.map(u => opt(u.id, u.nome, admAud.usuario)).join('')}</select></div>
+        <div><label for="admAudOperacao" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Ação</label><select id="admAudOperacao" class="${admCampo} text-xs">
+          <option value="">Todas</option>${Object.entries(ADM_OPERACOES).map(([k, o]) => opt(k, o.rotulo, admAud.operacao)).join('')}</select></div>
+        <div><label for="admAudBusca" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Buscar</label><input id="admAudBusca" type="search" value="${escaparHtml(admAud.busca)}" placeholder="Registro ou pessoa" class="${admCampo} text-xs"></div>
+        <div class="col-span-2 md:col-span-6 flex flex-wrap gap-2 justify-end">
+          <button type="button" onclick="admAudExportar()" class="px-3 py-1.5 border border-neutral-300 rounded font-bold hover:bg-neutral-100">⬇ Exportar CSV</button>
+          <button type="submit" class="px-4 py-1.5 bg-black text-white rounded font-bold">Filtrar</button>
+        </div>
+      </form>
+      <div id="admAudLista"><p class="text-xs text-neutral-400">Carregando...</p></div>
+    </div>`;
+  admAudBuscar();
+}
+
+function admAudLerFiltros() {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  Object.assign(admAud, { de: v('admAudDe'), ate: v('admAudAte'), tabela: v('admAudTabela'), usuario: v('admAudUsuario'), operacao: v('admAudOperacao'), busca: v('admAudBusca').trim() });
+}
+
+async function admAudBuscar(mais = false) {
+  if (admAud.carregando) return;
+  if (!mais) { admAudLerFiltros(); admAud.linhas = []; admAud.fim = false; }
+  admAud.carregando = true;
+  let q = clienteSupabase.from('auditoria').select('*').order('ocorrido_em', { ascending: false }).order('id', { ascending: false });
+  if (admAud.de) q = q.gte('ocorrido_em', new Date(`${admAud.de}T00:00:00`).toISOString());
+  if (admAud.ate) q = q.lt('ocorrido_em', new Date(new Date(`${admAud.ate}T00:00:00`).getTime() + 86400000).toISOString());
+  if (admAud.tabela) q = q.eq('tabela', admAud.tabela);
+  if (admAud.usuario) q = q.eq('usuario_id', admAud.usuario);
+  if (admAud.operacao) q = q.eq('operacao', admAud.operacao);
+  const busca = admAud.busca.replace(/[,()%*\\]/g, ' ').trim();
+  if (busca) q = q.or(`descricao.ilike.*${busca}*,usuario_nome.ilike.*${busca}*`);
+  const { data, error } = await q.range(admAud.linhas.length, admAud.linhas.length + ADM_POR_PAGINA - 1);
+  admAud.carregando = false;
+  const alvo = document.getElementById('admAudLista');
+  if (!alvo) return;
+  if (error) { alvo.innerHTML = `<p class="text-xs text-red-700">Não foi possível carregar o log: ${escaparHtml(mensagemErro(error))}</p>`; return; }
+  admAud.linhas.push(...(data || []));
+  admAud.fim = (data || []).length < ADM_POR_PAGINA;
+  admAudDesenhar();
+}
+
+// Mostra nomes no lugar de ids conhecidos
+function admNomeDeId(campo, valor) {
+  if (typeof valor !== 'string' || !/^[0-9a-f-]{36}$/i.test(valor)) return null;
+  const achar = (lista, id) => { const x = lista.find(i => i.id === id); return x ? (x.nome || x.titulo) : null; };
+  if (/colaborador|usuario|autor|criado_por|responsavel|_por$/.test(campo)) return achar(usuarios, valor);
+  if (campo === 'projeto_id') return achar(projetos, valor);
+  if (/pilar/.test(campo)) { for (const p of projetos) { const pil = p.pilares.find(x => x.id === valor); if (pil) return `${p.nome} / ${pil.nome}`; } return null; }
+  if (campo === 'grupo_id') return achar(admGrupos, valor);
+  if (/tarefa/.test(campo)) return achar(tarefas, valor);
+  if (campo === 'tipo_gasto_id') return achar(tiposGasto, valor);
+  return achar(usuarios, valor) || achar(projetos, valor) || achar(tarefas, valor) || achar(admGrupos, valor);
+}
+
+function admFmtValor(campo, valor) {
+  if (valor === null || valor === undefined || valor === '') return '<span class="text-neutral-400">vazio</span>';
+  const nome = admNomeDeId(campo, valor);
+  if (nome) return escaparHtml(nome);
+  if (typeof valor === 'boolean') return valor ? 'sim' : 'não';
+  if (typeof valor === 'object') return `<code class="text-[10px]">${escaparHtml(JSON.stringify(valor))}</code>`;
+  if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(valor)) return escaparHtml(fmtDataHora(valor));
+  const texto = String(valor);
+  return escaparHtml(texto.length > 200 ? texto.slice(0, 200) + '…' : texto);
+}
+
+function admAudDetalhe(l) {
+  const campos = l.operacao === 'UPDATE' ? Object.keys(l.depois || {}) : Object.keys((l.operacao === 'DELETE' ? l.antes : l.depois) || {});
+  const visiveis = campos.filter(c => !ADM_CAMPOS_OCULTOS.has(c) && c !== 'id');
+  if (!visiveis.length) return '<span class="text-neutral-400">Somente campos técnicos (cronômetro/data de atualização).</span>';
+  return `<div class="grid gap-0.5">${visiveis.map(c => l.operacao === 'UPDATE'
+    ? `<div><span class="font-bold text-neutral-700">${escaparHtml(c)}:</span> <span class="line-through text-neutral-500">${admFmtValor(c, (l.antes || {})[c])}</span> → <span class="text-neutral-900">${admFmtValor(c, l.depois[c])}</span></div>`
+    : `<div><span class="font-bold text-neutral-700">${escaparHtml(c)}:</span> ${admFmtValor(c, (l.operacao === 'DELETE' ? l.antes : l.depois)[c])}</div>`).join('')}</div>`;
+}
+
+function admAudDesenhar() {
+  const alvo = document.getElementById('admAudLista');
+  if (!alvo) return;
+  if (!admAud.linhas.length) { alvo.innerHTML = '<p class="text-xs text-neutral-400 text-center py-6">Nenhum registro no período e filtros escolhidos.</p>'; return; }
+  alvo.innerHTML = `
+    <div class="overflow-x-auto custom-scrollbar">
+      <table class="w-full text-left text-[11px]">
+        <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200">
+          <tr><th class="p-2">Quando</th><th class="p-2">Quem</th><th class="p-2">Ação</th><th class="p-2">Área</th><th class="p-2">Registro</th><th class="p-2">Detalhes</th></tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-100 align-top">
+          ${admAud.linhas.map((l, i) => {
+            const op = ADM_OPERACOES[l.operacao] || { rotulo: l.operacao, classe: 'bg-neutral-100' };
+            return `<tr>
+              <td class="p-2 whitespace-nowrap">${fmtDataHora(l.ocorrido_em)}</td>
+              <td class="p-2 font-bold text-neutral-900">${escaparHtml(l.usuario_nome || '—')}</td>
+              <td class="p-2"><span class="px-1.5 py-0.5 rounded font-black text-[10px] ${op.classe}">${op.rotulo}</span></td>
+              <td class="p-2 whitespace-nowrap">${escaparHtml(ADM_TABELAS[l.tabela] || l.tabela)}</td>
+              <td class="p-2 break-words max-w-[16rem]">${escaparHtml(l.descricao || admNomeDeId('', l.registro_id) || l.registro_id || '—')}</td>
+              <td class="p-2"><details><summary class="cursor-pointer text-red-700 font-bold">ver</summary><div class="mt-1 text-[11px] break-words max-w-[32rem]">${admAudDetalhe(l)}</div></details></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex justify-between items-center mt-3 text-[11px] text-neutral-500">
+      <span>${admAud.linhas.length} registro(s) carregado(s)</span>
+      ${admAud.fim ? '' : '<button type="button" onclick="admAudBuscar(true)" class="px-3 py-1.5 border border-neutral-300 rounded font-bold text-neutral-800 hover:bg-neutral-100">Carregar mais</button>'}
+    </div>`;
+}
+
+function admAudExportar() {
+  if (!admAud.linhas.length) { notificar('Nada para exportar com os filtros atuais.', 'erro'); return; }
+  const cel = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const resumo = l => {
+    const obj = l.operacao === 'DELETE' ? l.antes : l.depois;
+    return Object.keys(obj || {}).filter(c => !ADM_CAMPOS_OCULTOS.has(c)).map(c => l.operacao === 'UPDATE'
+      ? `${c}: ${JSON.stringify((l.antes || {})[c])} → ${JSON.stringify(l.depois[c])}`
+      : `${c}: ${JSON.stringify(obj[c])}`).join(' | ');
+  };
+  const linhas = [['Quando', 'Quem', 'Ação', 'Área', 'Registro', 'Detalhes'].map(cel).join(';')]
+    .concat(admAud.linhas.map(l => [fmtDataHora(l.ocorrido_em), l.usuario_nome, (ADM_OPERACOES[l.operacao] || {}).rotulo || l.operacao,
+      ADM_TABELAS[l.tabela] || l.tabela, l.descricao || l.registro_id, resumo(l)].map(cel).join(';')));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `auditoria_${admAud.de}_a_${admAud.ate}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
