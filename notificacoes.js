@@ -6,7 +6,7 @@ let notifRegistro = null;
 let notifEventoInstalar = null;
 
 const notifSuportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const notifPerfilRecebe = () => !!usuarioLogado && usuarioLogado.role !== 'diretoria';
+const notifPerfilRecebe = () => !!usuarioLogado && podeAlgum('atividades.receber', 'notificacoes.gestao');
 const notifRodandoInstalado = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function notifChave(b64) {
