@@ -47,8 +47,9 @@ const CMP_ROTULO = 'block text-xs font-bold uppercase text-neutral-700 mb-1';
 function cmpAttr(texto) {
   return escaparHtml(texto).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-function cmpPodeEditar() {
-  return !!usuarioLogado && usuarioLogado.role === 'gestor';
+// Permissões de Compras & Fluxo de Caixa (grupo do usuário): inserir, alterar ou excluir
+function cmpPodeEditar(acao = 'alterar') {
+  return !!usuarioLogado && pode(`compras.${acao}`);
 }
 function cmpHoje() {
   return dataLocalISO();
@@ -114,7 +115,7 @@ function cmpVazio(texto) {
 
 // ===== Dados =====
 async function cmpCarregar() {
-  if (!usuarioLogado || usuarioLogado.role === 'colaborador') { cmpCompras = []; cmpParcelas = []; return; }
+  if (!usuarioLogado || !pode('compras.ver')) { cmpCompras = []; cmpParcelas = []; return; }
   const [rc, rp] = await Promise.all([
     clienteSupabase.from('compras').select('*'),
     clienteSupabase.from('compra_parcelas').select('*')
@@ -269,8 +270,8 @@ function cmpRenderizar() {
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="cmpExportarCSV()" class="${CMP_BTN.neutro}">⬇ Exportar CSV</button>
-          ${cmpPodeEditar() ? `<button type="button" onclick="cmpModalRealocar()" class="${CMP_BTN.neutro}">⇄ Realocar verba</button>` : ''}
-          ${cmpPodeEditar() ? `<button type="button" onclick="cmpAbrirFormulario()" class="${CMP_BTN.primario}">+ Nova compra</button>` : ''}
+          ${pode('realocacao.inserir') ? `<button type="button" onclick="cmpModalRealocar()" class="${CMP_BTN.neutro}">⇄ Realocar verba</button>` : ''}
+          ${cmpPodeEditar('inserir') ? `<button type="button" onclick="cmpAbrirFormulario()" class="${CMP_BTN.primario}">+ Nova compra</button>` : ''}
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -726,12 +727,13 @@ function cmpDetalhe(compraId) {
   const pilar = cmpPilar(c.projetoId, c.pilarId);
   const livre = pilar ? arredondar(saldoDoPilar(pilar) - cmpAbertoDoPilar(pilar.id)) : 0;
   const temAberto = r.aberto > 0;
-  const rodape = editar ? `
+  const podeExcluir = cmpPodeEditar('excluir') && r.pagas === 0;
+  const rodape = editar || podeExcluir ? `
     <div class="flex flex-wrap gap-2 pt-4 border-t border-neutral-200">
-      <button type="button" onclick="cmpAbrirFormulario('${c.id}')" class="${CMP_BTN.escuro}">Editar compra</button>
-      ${c.modalidade === 'recorrente' && !c.encerradaEm ? `<button type="button" onclick="cmpModalProrrogar('${c.id}')" class="${CMP_BTN.neutro}">+ Gerar mais vencimentos</button>` : ''}
-      ${temAberto ? `<button type="button" onclick="cmpModalEncerrar('${c.id}')" class="${CMP_BTN.neutro}">${c.modalidade === 'recorrente' ? 'Encerrar recorrência' : 'Cancelar parcelas em aberto'}</button>` : ''}
-      ${r.pagas === 0 ? `<button type="button" onclick="cmpExcluir('${c.id}')" class="${CMP_BTN.perigo} ml-auto">Excluir compra</button>` : ''}
+      ${editar ? `<button type="button" onclick="cmpAbrirFormulario('${c.id}')" class="${CMP_BTN.escuro}">Editar compra</button>` : ''}
+      ${editar && c.modalidade === 'recorrente' && !c.encerradaEm ? `<button type="button" onclick="cmpModalProrrogar('${c.id}')" class="${CMP_BTN.neutro}">+ Gerar mais vencimentos</button>` : ''}
+      ${editar && temAberto ? `<button type="button" onclick="cmpModalEncerrar('${c.id}')" class="${CMP_BTN.neutro}">${c.modalidade === 'recorrente' ? 'Encerrar recorrência' : 'Cancelar parcelas em aberto'}</button>` : ''}
+      ${podeExcluir ? `<button type="button" onclick="cmpExcluir('${c.id}')" class="${CMP_BTN.perigo} ml-auto">Excluir compra</button>` : ''}
     </div>` : '';
 
   const avisoRecorrencia = c.modalidade === 'recorrente' && !c.encerradaEm && !c.recorrenciaFim && r.proxima && cmpParcelasDa(c.id).filter(p => p.status === 'prevista').length <= 2
@@ -865,7 +867,7 @@ async function cmpConfirmarPagamento(e, parcelaId, voltar) {
 
 // Realocação avulsa entre pilares (substitui a que existia na antiga guia "Lançar Gasto")
 function cmpModalRealocar() {
-  if (!cmpPodeEditar()) return;
+  if (!usuarioPodeGerir('realocacao.inserir')) return;
   const destinos = [];
   projetos.forEach(p => p.pilares.forEach(pil => {
     const livre = arredondar(saldoDoPilar(pil) - cmpAbertoDoPilar(pil.id));
@@ -984,6 +986,7 @@ async function cmpEncerrar(e, compraId) {
 }
 
 function cmpExcluir(compraId) {
+  if (!cmpPodeEditar('excluir')) return;
   const c = cmpCompra(compraId);
   if (!c) return;
   cmpConfirmar({
@@ -996,15 +999,15 @@ function cmpExcluir(compraId) {
 }
 
 // ===== Formulário: nova compra / edição =====
-const CMP_FORMAS_PGTO = ['Boleto Bancário', 'Cartão Corporativo', 'PIX / Transferência', 'Faturamento Direto'];
+// Formas de pagamento: cadastro em Admin & Configuração → Cadastros (admin.js)
 function cmpOpcoesFormaPgto(atual) {
-  const lista = [...CMP_FORMAS_PGTO];
+  const lista = cadNomes('forma_pagamento');
   if (atual && !lista.includes(atual)) lista.push(atual);
   return lista.map(v => `<option value="${cmpAttr(v)}" ${v === atual ? 'selected' : ''}>${escaparHtml(v)}</option>`).join('');
 }
 
 function cmpAbrirFormulario(compraId = null) {
-  if (!cmpPodeEditar()) return;
+  if (!cmpPodeEditar(compraId ? 'alterar' : 'inserir')) return;
   if (!projetos.length || !tiposGasto.length) {
     notificar('Cadastre ao menos um projeto com pilar e um tipo de gasto em "Definição Orçamentária" antes de lançar compras.', 'erro');
     return;
@@ -1215,7 +1218,7 @@ function cmpFormAtualizarResumo() {
 
 async function cmpSalvarCompra(e) {
   e.preventDefault();
-  if (!cmpPodeEditar() || !cmpForm) return;
+  if (!cmpForm || !cmpPodeEditar(cmpForm.compraId ? 'alterar' : 'inserir')) return;
   const m = cmpFormModalidadeAtual();
   const dados = {
     rc: document.getElementById('cmpRC').value.trim(),
