@@ -18,7 +18,10 @@ let pavAnot = { dia: null, lista: [], erro: null };
 let pavTicker = null;
 
 const pavEl = id => document.getElementById(id);
-const pavGestao = () => usuarioLogado.role !== 'colaborador';
+// Modo: 'gestao' (aba Ao vivo, toda a equipe) ou 'colaborador' (aba Meu desempenho, só a própria pessoa)
+let pavModo = '';
+const pavModoPadrao = () => (usuarioLogado && pode('painel_aovivo.ver') ? 'gestao' : 'colaborador');
+const pavGestao = () => (pavModo || pavModoPadrao()) === 'gestao' && pode('painel_aovivo.ver');
 const pavHora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const pavDuracao = ms => fmtHoras(ms / PAV_H);
 const pavEhHoje = () => pavDia === dataLocalISO();
@@ -26,7 +29,7 @@ function pavInicioDia(iso) { const [a, m, d] = iso.split('-').map(Number); retur
 function pavMaisDias(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 
 function pavAlvo() {
-  return pavEl(usuarioLogado && usuarioLogado.role === 'colaborador' ? 'colab-tela-aovivo' : 'gestor-secao-aovivo');
+  return pavEl((pavModo || pavModoPadrao()) === 'colaborador' ? 'colab-tela-aovivo' : 'gestor-secao-aovivo');
 }
 function pavVisivel() {
   const el = usuarioLogado && pavAlvo();
@@ -40,8 +43,8 @@ function pavPessoasEscopo(d0, d1) {
   if (!pavGestao()) return [usuarioLogado.id];
   if (pavPessoa !== 'todos') return [pavPessoa];
   const ids = new Set(usuarios
-    .filter(u => u.status === 'ativo' && !u.solicitacao_pendente && u.role !== 'diretoria'
-      && (u.role === 'colaborador' || tarefas.some(t => t.colaboradorId === u.id && t.status !== 'Concluído')))
+    .filter(u => u.status === 'ativo' && !u.solicitacao_pendente && u.recebeAtividades
+      && (!u.administrador || tarefas.some(t => t.colaboradorId === u.id && t.status !== 'Concluído')))
     .map(u => u.id));
   sessoes.forEach(s => {
     const ini = Date.parse(s.inicio), fim = s.fim ? Date.parse(s.fim) : Date.now();
@@ -55,7 +58,8 @@ function pavNota(s, tipo) {
   const fim = Date.parse(s.fim);
   return pavAnot.lista.find(a => a.tipo === tipo && a.tarefa_id === s.tarefaId && Math.abs(Date.parse(a.criado_em) - fim) <= 120000) || null;
 }
-const pavMotivo = s => { const n = pavNota(s, 'pausa'); return n ? n.texto.replace(/\s*\(registrado pela gestão[^)]*\)\s*$/i, '') : ''; };
+// Motivo estruturado (cadastro) quando houver; senão o texto, sem a marca de quem registrou
+const pavMotivo = s => { const n = pavNota(s, 'pausa'); return n ? (n.motivo || n.texto.replace(/\s*\(registrado (pela gestão|por )[^)]*\)\s*$/i, '')) : ''; };
 
 // Segmentos do dia de uma pessoa: em atividade (sessões), em pausa (após pausar) e entre atividades
 function pavDiaDaPessoa(id, d0) {
@@ -165,7 +169,17 @@ function pavMontar() {
 // ---------------------------------------------------------------------------
 // Entrada pública
 // ---------------------------------------------------------------------------
-async function pavAbrir() {
+async function pavAbrir(modo) {
+  const novoModo = modo || pavModoPadrao();
+  if (pavMontado && novoModo !== pavModo) {
+    // Trocou de aba (Ao vivo ↔ Meu desempenho): desmonta o painel anterior
+    const anterior = pavAlvo();
+    if (anterior) anterior.innerHTML = '';
+    Object.keys(relEstado.graficos).filter(k => k.startsWith('pav-')).forEach(k => { relEstado.graficos[k].destroy(); delete relEstado.graficos[k]; });
+    pavMontado = false;
+    pavPessoa = 'todos';
+  }
+  pavModo = novoModo;
   if (!pavMontado) pavMontar();
   if (!pavDia) pavDia = dataLocalISO();
   pavEl('pav-dia').value = pavDia;
@@ -184,6 +198,7 @@ function pavLimpar() {
   clearInterval(pavTicker);
   pavTicker = null;
   pavMontado = false;
+  pavModo = '';
   pavDia = '';
   pavPessoa = 'todos';
   pavAnot = { dia: null, lista: [], erro: null };
@@ -218,8 +233,8 @@ function pavIrHoje() {
 
 function pavPreencherPessoas() {
   const sel = pavEl('pav-pessoa');
-  const ids = new Set(usuarios.filter(u => u.role !== 'diretoria' && !u.solicitacao_pendente
-    && (u.role === 'colaborador' || tarefas.some(t => t.colaboradorId === u.id))).map(u => u.id));
+  const ids = new Set(usuarios.filter(u => u.recebeAtividades && !u.solicitacao_pendente
+    && (!u.administrador || tarefas.some(t => t.colaboradorId === u.id))).map(u => u.id));
   sessoes.forEach(s => ids.add(s.colaboradorId));
   sel.innerHTML = '<option value="todos">Toda a equipe</option>' + [...ids]
     .map(id => ({ id, nome: nomeUsuario(id) })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -232,7 +247,7 @@ async function pavCarregarAnotacoes() {
   const dia = pavDia;
   const d0 = pavInicioDia(dia), d1 = pavMaisDias(d0, 1);
   const { data, error } = await clienteSupabase.from('tarefa_anotacoes')
-    .select('tarefa_id,autor_id,tipo,texto,criado_em')
+    .select('tarefa_id,autor_id,tipo,texto,motivo,criado_em')
     .in('tipo', ['pausa', 'sem_atividade'])
     .gte('criado_em', d0.toISOString())
     .lt('criado_em', d1.toISOString());
