@@ -23,9 +23,10 @@ function participaDoJob(job) {
 }
 
 function podeCriarSubatividade(job) {
-  if (!job || !usuarioLogado || usuarioLogado.role === 'diretoria') return false;
+  if (!job || !usuarioLogado) return false;
   if (job.status === 'Concluído' || job.status === 'Aprovação') return false;
-  return usuarioLogado.role === 'gestor' || participaDoJob(job) || job.criadoPor === usuarioLogado.id;
+  if (pode('atividades_equipe.alterar')) return true;
+  return podeCriarAtividade() && (participaDoJob(job) || job.criadoPor === usuarioLogado.id);
 }
 
 // Linha curta para os cards (Kanban e painel do colaborador)
@@ -42,7 +43,7 @@ function htmlVinculoJob(t) {
 
 // Texto de horas do card do Kanban
 function textoHorasCard(t) {
-  const verPrevisto = usuarioLogado.role !== 'colaborador';
+  const verPrevisto = veHorasPrevistas();
   if (t.tarefaPaiId) {
     const job = jobDe(t);
     const doJob = job ? ` · job ${fmtHoras(horasDoJob(job))}${verPrevisto ? ` / ${fmtHoras(job.tempo_estimado)}` : ''}` : '';
@@ -59,10 +60,10 @@ function htmlSubatividadesDetalhe(t) {
   const job = jobDe(t);
   if (!job) return '';
   const subs = subsDe(job.id);
-  const pode = podeCriarSubatividade(job);
-  if (!subs.length && !pode) return '';
+  const podeCriar = podeCriarSubatividade(job);
+  if (!subs.length && !podeCriar) return '';
 
-  const botaoNova = pode
+  const botaoNova = podeCriar
     ? `<button type="button" onclick="abrirModalSubatividade('${job.id}')" class="px-2 py-1 rounded text-[11px] font-bold ${ESTILOS_BOTAO.neutro}">+ Nova subatividade</button>`
     : '';
   if (!subs.length) {
@@ -73,7 +74,7 @@ function htmlSubatividadesDetalhe(t) {
       </div>`;
   }
 
-  const verPrevisto = usuarioLogado.role !== 'colaborador';
+  const verPrevisto = veHorasPrevistas();
   const total = horasDoJob(job);
   const estourou = job.tempo_estimado > 0 && total > job.tempo_estimado;
   const pct = job.tempo_estimado > 0 ? Math.round((total / job.tempo_estimado) * 100) : null;
@@ -148,7 +149,7 @@ function abrirModalSubatividade(id, reserva = null) {
   modoModalTarefa(job);
   sbEl('subtituloModalNovaTarefa').textContent = 'Escolha quem vai executar esta parte do job.';
   sbEl('novaTarResponsavel').value = '';
-  sbEl('novaTarPrioridade').value = job.prioridade || 'Média';
+  sbEl('novaTarPrioridade').value = Object.keys(CORES_PRIORIDADE).includes(job.prioridade) ? job.prioridade : prioridadePadrao();
   // Sugere as datas da principal só se o término dela ainda não passou (o campo não aceita data passada)
   const termino = job.previsaoTermino ? new Date(job.previsaoTermino) : null;
   const usarDatas = termino && termino > new Date();
