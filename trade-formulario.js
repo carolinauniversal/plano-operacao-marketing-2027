@@ -394,7 +394,7 @@ function tfGarantirModal() {
   document.body.insertAdjacentHTML('beforeend', `
   <div id="tfModal" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-[57] flex items-start sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tfTitulo">
     <div class="bg-white rounded-xl w-full max-w-3xl shadow-2xl border-t-4 border-red-600 max-h-[97vh] flex flex-col">
-      <div class="px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-start gap-3">
+      <div class="shrink-0 px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-start gap-3">
         <div>
           <p class="text-[10px] font-black uppercase tracking-widest text-neutral-500">Universal Trade Hub</p>
           <h2 id="tfTitulo" class="text-base font-black text-neutral-900 leading-tight">Solicitação de ação de Trade Marketing</h2>
@@ -402,9 +402,9 @@ function tfGarantirModal() {
         </div>
         <button type="button" onclick="tfFechar()" aria-label="Fechar" class="text-neutral-400 hover:text-black text-xl leading-none px-1">×</button>
       </div>
-      <nav id="tfEtapas" class="px-3 py-2 border-b border-neutral-100 flex gap-1 overflow-x-auto custom-scrollbar text-[10px] font-bold" aria-label="Passos do formulário"></nav>
-      <form id="tfForm" novalidate onsubmit="tfEnviar(event)" oninput="tfAoMudar(event)" onchange="tfAoMudar(event)" class="flex-1 overflow-y-auto custom-scrollbar p-5 text-xs"></form>
-      <div id="tfRodape" class="px-5 py-3 border-t border-neutral-200 flex flex-wrap items-center gap-2"></div>
+      <nav id="tfEtapas" class="shrink-0 px-3 py-2 border-b border-neutral-100 flex gap-1 overflow-x-auto custom-scrollbar text-[10px] font-bold" aria-label="Passos do formulário"></nav>
+      <form id="tfForm" novalidate onsubmit="tfEnviar(event)" oninput="tfAoMudar(event)" onchange="tfAoMudar(event)" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-5 text-xs"></form>
+      <div id="tfRodape" class="shrink-0 px-5 py-3 border-t border-neutral-200 flex flex-wrap items-center gap-2"></div>
     </div>
   </div>`);
 }
