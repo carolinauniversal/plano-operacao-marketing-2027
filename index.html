@@ -14,12 +14,10 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Layout: vidro, menu lateral e transições (layout.js) -->
+  <link rel="stylesheet" href="layout.css">
 
   <style>
-    .glass-card {
-      background: #ffffff;
-      box-shadow: 0 4px 18px -2px rgba(0, 0, 0, 0.06);
-    }
     .custom-scrollbar::-webkit-scrollbar {
       height: 6px;
       width: 6px;
@@ -28,24 +26,11 @@
       background: #cbd5e1;
       border-radius: 4px;
     }
-    /* Menu de abas: no celular vira uma faixa com rolagem lateral (não estoura a tela) */
-    .nav-abas {
-      min-width: 0;
-      max-width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-    }
-    .nav-abas::-webkit-scrollbar { display: none; }
-    .nav-abas > button { white-space: nowrap; flex-shrink: 0; }
-    @media (max-width: 640px) {
-      .nav-abas { width: 100%; }
-    }
     /* Relatórios: números alinhados nas tabelas */
     .rel-tabela table td, .rel-tabela table th { font-variant-numeric: tabular-nums; }
     /* Impressão / PDF dos relatórios */
     @media print {
-      header, nav, #toast-area, .rel-nao-imprimir { display: none !important; }
+      header, nav, aside, #toast-area, .rel-nao-imprimir { display: none !important; }
       body { background: #ffffff !important; }
       .rel-card { break-inside: avoid; box-shadow: none !important; }
       .rel-secao { break-before: page; }
@@ -53,7 +38,7 @@
     }
   </style>
 </head>
-<body class="bg-neutral-100 text-neutral-800 font-sans min-h-screen">
+<body class="fundo-universal text-neutral-800 font-sans min-h-screen">
 
   <!-- ===================================================================== -->
   <!-- 1. TELA DE LOGIN CORPORATIVA                                         -->
@@ -111,61 +96,106 @@
   <!-- ===================================================================== -->
   <div id="app-principal" class="hidden min-h-screen flex flex-col">
 
-    <!-- CABEÇALHO MASTER -->
-    <header class="bg-black text-white shadow-xl sticky top-0 z-40 border-b-2 border-red-600">
-      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-        
-        <div class="flex items-center space-x-3">
-          <img src="universal_logo.png" alt="Universal Soluções Automotivas" class="h-14 w-auto -my-2 -ml-2 select-none" draggable="false">
-          <div class="border-l border-neutral-700 pl-3">
-            <h1 class="text-sm font-bold text-white leading-tight">Plano e Operação - Marketing 2027</h1>
-            <p id="subtituloPerfilHeader" class="text-[11px] text-neutral-400">Portal Operacional</p>
+    <!-- CABEÇALHO (vidro escuro) -->
+    <header class="app-topo sticky top-0 z-40 text-white">
+      <div class="px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="universal_logo.png" alt="Universal Soluções Automotivas" class="h-12 w-auto -my-2 -ml-1 select-none shrink-0" draggable="false">
+          <div class="border-l border-white/10 pl-3 min-w-0">
+            <h1 class="text-sm font-bold text-white leading-tight truncate">Plano e Operação - Marketing 2027</h1>
+            <p id="subtituloPerfilHeader" class="text-[11px] text-neutral-400 truncate">Portal Operacional</p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-          <button id="btnInstalarApp" type="button" onclick="instalarApp()" class="hidden px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded text-xs font-bold transition">⬇ Instalar app</button>
-          <button id="btnNotificacoes" type="button" onclick="notifAlternar()" class="hidden px-3 py-1.5 rounded text-xs font-bold transition">🔔 Ativar avisos</button>
-          <div class="text-right">
+        <div class="flex items-center justify-end gap-2 sm:gap-3">
+          <button id="btnInstalarApp" type="button" onclick="instalarApp()" class="hidden topo-botao">⬇ Instalar app</button>
+          <button id="btnNotificacoes" type="button" onclick="notifAlternar()" class="hidden px-3 py-1.5 rounded-full text-xs font-bold transition">🔔 Ativar avisos</button>
+          <div class="text-right hidden sm:block">
             <span id="labelUsuarioNome" class="text-xs font-bold text-white block leading-tight">Nome</span>
             <span id="labelUsuarioCargo" class="text-[10px] text-neutral-400 block">Cargo</span>
           </div>
-          <button onclick="executarLogout()" class="px-3 py-1.5 bg-neutral-800 hover:bg-red-600 text-neutral-300 hover:text-white rounded text-xs font-bold transition">
-            Sair
+          <button type="button" onclick="executarLogout()" class="topo-botao topo-sair" title="Sair da plataforma">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+            <span>Sair</span>
+          </button>
+          <button type="button" id="btnMenuCelular" onclick="lyAlternarMenuCelular()" class="md:hidden topo-botao" aria-label="Abrir menu" aria-controls="menu-lateral" aria-expanded="false">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
         </div>
-
       </div>
     </header>
 
-    <!-- NAVEGAÇÃO SECUNDÁRIA DINÂMICA CONFORME O PERFIL -->
-    <nav class="bg-neutral-900 text-neutral-300 border-b border-neutral-800">
-      <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap justify-between items-center gap-2">
-        
-        <!-- Menu único: cada aba aparece conforme as permissões do grupo do usuário -->
-        <div id="nav-principal" class="nav-abas hidden flex gap-2 text-xs font-bold">
-          <button onclick="navegarColaborador('dashboard')" id="btnColabDash" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Minhas Atividades</button>
-          <button onclick="navegarGestor('budget')" id="btnGestorBudget" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Orçamento & Budget</button>
-          <button onclick="navegarGestor('compras')" id="btnGestorCompras" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">💳 Compras & Fluxo de Caixa</button>
-          <button onclick="navegarGestor('pilares')" id="btnGestorPil" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Definição Orçamentária</button>
-          <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Kanban</button>
-          <button onclick="navegarGestor('campanhas')" id="btnGestorCampanhas" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">🎯 Campanhas Trade<span id="badgeCampanhas" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black"></span></button>
-          <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Meu desempenho</button>
-          <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚡ Ao vivo</button>
-          <button onclick="navegarGestor('relatorios')" id="btnGestorRelatorios" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">📊 Relatórios</button>
-          <button onclick="navegarGestor('admin')" id="btnGestorAdmin" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚙ Admin & Configuração<span id="badgeSolicitacoes" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black"></span></button>
-          <button onclick="abrirModalNovaTarefa()" id="btnNovaAtividade" class="hidden px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700 text-white whitespace-nowrap">+ Nova Atividade</button>
-        </div>
+    <!-- MENU LATERAL À DIREITA (layout.js): recolhe para ficar só com os ícones -->
+    <aside id="menu-lateral" class="menu-lateral" aria-label="Menu principal">
+      <div class="menu-topo">
+        <span class="menu-rotulo menu-titulo">Navegação</span>
+        <button type="button" id="btnRecolherMenu" onclick="lyAlternarRecolhido()" class="menu-recolher" aria-label="Recolher menu" title="Recolher menu">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17l5-5-5-5"/><path d="M6 17l5-5-5-5"/></svg>
+        </button>
+      </div>
 
-        <!-- Tag do Perfil Ativo -->
-        <div class="text-[11px] font-bold text-neutral-400 font-mono">
-          Nível: <span id="tagPerfilBadge" class="text-red-500 uppercase font-black">COLABORADOR</span>
+      <button onclick="abrirModalNovaTarefa()" id="btnNovaAtividade" title="Nova atividade" class="hidden menu-item menu-primario">
+        <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span class="menu-rotulo">Nova atividade</span>
+      </button>
+
+      <!-- Cada guia aparece conforme as permissões do grupo do usuário -->
+      <nav id="nav-principal" class="menu-itens hidden" aria-label="Telas">
+        <button onclick="navegarColaborador('dashboard')" id="btnColabDash" data-aba title="Minhas atividades" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+          <span class="menu-rotulo">Minhas atividades</span>
+        </button>
+        <button onclick="navegarGestor('budget')" id="btnGestorBudget" data-aba title="Orçamento & Budget" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><circle cx="16" cy="13" r="1.4"/></svg></span>
+          <span class="menu-rotulo">Orçamento & Budget</span>
+        </button>
+        <button onclick="navegarGestor('compras')" id="btnGestorCompras" data-aba title="Compras & Fluxo de Caixa" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg></span>
+          <span class="menu-rotulo">Compras & Fluxo de Caixa</span>
+        </button>
+        <button onclick="navegarGestor('pilares')" id="btnGestorPil" data-aba title="Definição Orçamentária" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg></span>
+          <span class="menu-rotulo">Definição Orçamentária</span>
+        </button>
+        <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" data-aba title="Kanban" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/></svg></span>
+          <span class="menu-rotulo">Kanban</span>
+        </button>
+        <button onclick="navegarGestor('campanhas')" id="btnGestorCampanhas" data-aba title="Campanhas Trade" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span>
+          <span class="menu-rotulo">Campanhas Trade</span>
+          <span id="badgeCampanhas" class="hidden menu-badge"></span>
+        </button>
+        <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" data-aba title="Meu desempenho" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+          <span class="menu-rotulo">Meu desempenho</span>
+        </button>
+        <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" data-aba title="Ao vivo" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></span>
+          <span class="menu-rotulo">Ao vivo</span>
+        </button>
+        <button onclick="navegarGestor('relatorios')" id="btnGestorRelatorios" data-aba title="Relatórios" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 16v-5M13 16V8M18 16v-9"/></svg></span>
+          <span class="menu-rotulo">Relatórios</span>
+        </button>
+        <button onclick="navegarGestor('admin')" id="btnGestorAdmin" data-aba title="Admin & Configuração" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
+          <span class="menu-rotulo">Admin & Configuração</span>
+          <span id="badgeSolicitacoes" class="hidden menu-badge"></span>
+        </button>
+      </nav>
+
+      <div class="menu-rodape">
+        <div class="menu-nivel" title="Seu grupo de acesso">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          <span class="menu-rotulo text-[11px] font-bold text-neutral-400">Nível: <span id="tagPerfilBadge" class="text-red-500 uppercase font-black">COLABORADOR</span></span>
         </div>
       </div>
-    </nav>
+    </aside>
+    <div id="menu-veu" class="menu-veu" onclick="lyFecharMenuCelular()" aria-hidden="true"></div>
 
     <!-- CONTEÚDO PRINCIPAL -->
-    <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full space-y-6">
+    <main id="app-conteudo" class="max-w-[1440px] mx-auto px-4 lg:px-6 py-6 flex-1 w-full space-y-6">
 
       <!-- =============================================================== -->
       <!-- A. VISÃO 1: PERFIL COLABORADOR                                  -->
@@ -1241,7 +1271,7 @@
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
         case 'campanhas': return pode('campanhas.ver');
-        case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver')
+        case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver', 'slas_campanha.ver')
           || [...permissoes].some(c => c.startsWith('cad_') && c.endsWith('.ver')) || ehAdministrador;
         default: return false;
       }
@@ -1350,6 +1380,7 @@
         mostrar('gestor-secao-campanhas');
         cpAbrir(); // campanhas.js
       }
+      if (typeof lyTransicao === 'function') lyTransicao(aba); // layout.js: transição entre as telas
     }
     // Término esperado: data e hora previstas ou, nas atividades antigas, o fim do dia do prazo
     function terminoEsperado(t) {
@@ -3239,5 +3270,6 @@
   <script src="admin.js"></script>
   <script src="trade-formulario.js"></script>
   <script src="campanhas.js"></script>
+  <script src="layout.js"></script>
 </body>
 </html>
