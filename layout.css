@@ -1,5 +1,5 @@
 /* =====================================================================
-   Layout Universal: vidro (glassmorphism), menu lateral à direita e
+   Layout Universal: vidro fosco (glassmorphism), menu lateral à esquerda e
    transições no estilo iOS. Identidade: preto, grafite, branco e vermelho.
    ===================================================================== */
 :root {
@@ -14,44 +14,128 @@
 }
 body.menu-recolhido { --menu-w: var(--menu-estreito); }
 
-/* ---------- Fundo ---------- */
-body.fundo-universal {
-  background-color: #ebebed;
-  background-image:
-    radial-gradient(60rem 38rem at -10% -10%, rgba(220, 38, 38, 0.11), transparent 60%),
-    radial-gradient(52rem 34rem at 110% 0%, rgba(20, 20, 20, 0.12), transparent 62%),
-    radial-gradient(46rem 30rem at 40% 115%, rgba(220, 38, 38, 0.07), transparent 60%),
-    linear-gradient(180deg, #f4f4f5 0%, #e7e7e9 100%);
+/* ---------- Fundo: vermelho Universal em degradê radial ---------- */
+body.fundo-universal,
+#tela-login {
+  background-color: #1c0104 !important;
+  background-image: radial-gradient(ellipse 75% 70% at 50% 48%, #6c0612 0%, #4e030c 30%, #330208 62%, #1c0104 100%) !important;
   background-attachment: fixed;
+  color-scheme: dark;
 }
 
-/* ---------- Vidro claro (caixas do conteúdo) ---------- */
-.glass-card,
-#app-conteudo .bg-white.rounded-xl {
-  background: var(--vidro-claro) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.72) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 12px 32px -14px rgba(0, 0, 0, 0.22), 0 2px 6px -2px rgba(0, 0, 0, 0.06);
-  border-radius: 1rem;
-}
-/* Cartões pequenos (Kanban, listas): branco translúcido sem desfoque, para manter a fluidez */
-#app-conteudo div.bg-white.rounded-lg {
-  background: rgba(255, 255, 255, 0.82) !important;
-  border-color: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.25);
-  transition: transform 0.35s var(--ios), box-shadow 0.35s var(--ios);
-}
-#app-conteudo div.bg-white.rounded-lg.shadow-sm:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.3); }
-#app-conteudo div.bg-white.rounded-lg.border-red-500 { border-color: #ef4444; }
+/* =====================================================================
+   VIDRO FOSCO ESCURO
+   Vale para o conteúdo, as janelas (.fixed.inset-0), os "fantasmas" que
+   esmaecem ao fechar (.ly-fantasma) e a tela de entrada.
+   As cores claras do Tailwind são trocadas por versões para fundo escuro.
+   ===================================================================== */
+@media screen {
+  /* Caixas grandes: vidro com desfoque */
+  .glass-card,
+  #app-conteudo .bg-white.rounded-xl,
+  #app-conteudo .bg-white.rounded-2xl {
+    background: rgba(255, 255, 255, 0.065) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 40px -20px rgba(0, 0, 0, 0.75);
+    border-radius: 1rem;
+  }
+  /* Cartões pequenos (Kanban, listas): vidro sem desfoque, para manter a fluidez */
+  #app-conteudo div.bg-white.rounded-lg {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px -12px rgba(0, 0, 0, 0.7);
+    transition: transform 0.35s var(--ios), box-shadow 0.35s var(--ios), background 0.35s;
+  }
+  #app-conteudo div.bg-white.rounded-lg.shadow-sm:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.09) !important; box-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.8); }
+  #app-conteudo div.bg-white.rounded-lg.border-red-500 { border-color: #ef4444; }
 
-/* Janelas (modais): vidro mais opaco, para leitura */
-.fixed.inset-0 > .bg-white {
-  background: rgba(255, 255, 255, 0.9) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border-radius: 1.25rem;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.55);
+  /* Janelas (modais): vidro escuro mais denso, para leitura */
+  :is(.fixed.inset-0, .ly-fantasma) { background-color: rgba(8, 0, 2, 0.55) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  :is(.fixed.inset-0, .ly-fantasma) > .bg-white {
+    background: rgba(32, 8, 12, 0.78) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.25rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 40px 90px -24px rgba(0, 0, 0, 0.9);
+  }
+
+  /* --- Superfícies --- */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) {
+    color: #e5e5e5;
+    --tw-ring-offset-color: transparent;
+  }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-white) { background-color: rgba(255, 255, 255, 0.06); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-neutral-50 { background-color: rgba(255, 255, 255, 0.04); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-neutral-100 { background-color: rgba(255, 255, 255, 0.075); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-neutral-200, .bg-neutral-200\/60) { background-color: rgba(255, 255, 255, 0.09); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-neutral-300 { background-color: rgba(255, 255, 255, 0.18); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-black, .bg-neutral-900, .bg-neutral-800) { background-color: rgba(0, 0, 0, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.hover\:bg-neutral-50, .hover\:bg-neutral-100):hover { background-color: rgba(255, 255, 255, 0.1); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .hover\:bg-neutral-200:hover { background-color: rgba(255, 255, 255, 0.14); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.hover\:bg-black, .hover\:bg-neutral-800, .hover\:bg-neutral-700):hover { background-color: rgba(0, 0, 0, 0.75); }
+
+  /* Fundos coloridos claros viram tons translúcidos */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-red-50, .bg-red-50\/60, .bg-red-50\/40, .bg-red-50\/20, .hover\:bg-red-50:hover) { background-color: rgba(239, 68, 68, 0.12); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-red-100, .hover\:bg-red-100:hover) { background-color: rgba(239, 68, 68, 0.22); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-emerald-50, .bg-emerald-50\/40, .hover\:bg-emerald-50:hover) { background-color: rgba(16, 185, 129, 0.12); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-emerald-100, .bg-emerald-200) { background-color: rgba(16, 185, 129, 0.22); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-amber-50, .hover\:bg-amber-50:hover) { background-color: rgba(245, 158, 11, 0.12); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-amber-100 { background-color: rgba(245, 158, 11, 0.22); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-violet-50, .hover\:bg-violet-100:hover) { background-color: rgba(139, 92, 246, 0.14); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-violet-100 { background-color: rgba(139, 92, 246, 0.24); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-sky-50 { background-color: rgba(14, 165, 233, 0.12); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-sky-100 { background-color: rgba(14, 165, 233, 0.22); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.24); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-orange-200 { background-color: rgba(249, 115, 22, 0.25); }
+
+  /* --- Textos --- */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-black, .text-neutral-900, .text-neutral-800) { color: #f5f5f5; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-neutral-700 { color: #e5e5e5; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-neutral-600 { color: #d4d4d4; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-neutral-500 { color: #b5b5b5; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-neutral-400 { color: #9a9a9a; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.hover\:text-black, .hover\:text-neutral-900):hover { color: #fff; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-red-700, .text-red-800, .text-red-900) { color: #fca5a5; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-red-600, .text-red-500, .hover\:text-red-600:hover, .hover\:text-red-700:hover) { color: #f87171; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) { color: #6ee7b7; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: #fcd34d; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-violet-700, .text-violet-800, .hover\:text-violet-900:hover) { color: #c4b5fd; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.text-sky-700, .text-sky-800) { color: #7dd3fc; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-indigo-800 { color: #a5b4fc; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-blue-700 { color: #93c5fd; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .text-orange-900 { color: #fdba74; }
+  /* Texto escuro sobre botões claros continua escuro */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-amber-400, .bg-amber-500, .bg-white.text-black) { color: #111; }
+
+  /* --- Bordas e divisórias --- */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-neutral-100, .divide-neutral-100 > * + *) { border-color: rgba(255, 255, 255, 0.07); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-neutral-200, .divide-neutral-200 > * + *) { border-color: rgba(255, 255, 255, 0.1); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .border-neutral-300 { border-color: rgba(255, 255, 255, 0.15); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .border-neutral-400 { border-color: rgba(255, 255, 255, 0.25); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-red-100, .border-red-200, .border-red-300, .divide-red-100 > * + *) { border-color: rgba(248, 113, 113, 0.35); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-amber-300, .border-amber-400) { border-color: rgba(251, 191, 36, 0.45); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-emerald-200, .border-emerald-300, .border-emerald-400) { border-color: rgba(52, 211, 153, 0.4); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.border-violet-200, .border-violet-300) { border-color: rgba(167, 139, 250, 0.4); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .border-sky-200 { border-color: rgba(56, 189, 248, 0.4); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .border-neutral-900 { border-color: rgba(255, 255, 255, 0.35); }
+
+  /* --- Campos de formulário --- */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) {
+    background-color: rgba(0, 0, 0, 0.28) !important;
+    color: #f5f5f5;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(input, textarea)::placeholder { color: #8a8a8a; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(input, select, textarea):disabled { opacity: 0.6; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) option { background-color: #2a070c; color: #f5f5f5; }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(input[type=checkbox], input[type=radio]) { accent-color: var(--u-vermelho); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) input[type=file] { color: #d4d4d4; }
+
+  /* Barras de rolagem discretas */
+  * { scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
 }
 
 /* ---------- Cabeçalho ---------- */
@@ -169,19 +253,14 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
 }
 
 /* ---------- Tela de entrada ---------- */
-#tela-login {
-  background:
-    radial-gradient(50rem 32rem at 15% 10%, rgba(220, 38, 38, 0.28), transparent 60%),
-    radial-gradient(40rem 28rem at 90% 90%, rgba(220, 38, 38, 0.14), transparent 60%),
-    linear-gradient(160deg, #0a0a0a, #171717 55%, #0a0a0a) !important;
-}
 #tela-login > div {
-  background: rgba(255, 255, 255, 0.9) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  background: rgba(255, 255, 255, 0.07) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 1.5rem;
-  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  animation: ly-folha 0.7s var(--ios) both;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: ly-esmaecer 0.8s var(--ios) both;
 }
 
 /* ---------- Transições no estilo iOS ---------- */
@@ -191,14 +270,23 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
 @keyframes ly-folha { from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.965); } to { opacity: 1; transform: none; } }
 @keyframes ly-veu { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ly-aviso { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.96); } to { opacity: 1; transform: none; } }
+/* Vidro esmaecendo: surge do desfoque e da transparência; ao fechar, faz o caminho inverso */
+@keyframes ly-esmaecer { from { opacity: 0; filter: blur(10px); transform: translate3d(0, 10px, 0) scale(0.975); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes ly-sumir { from { opacity: 1; filter: blur(0); transform: none; } to { opacity: 0; filter: blur(10px); transform: translate3d(0, 6px, 0) scale(0.97); } }
+@keyframes ly-veu-sumir { from { opacity: 1; } to { opacity: 0; } }
 
 #app-conteudo.ly-entrar-direita { animation: ly-push-direita 0.5s var(--ios); }
 #app-conteudo.ly-entrar-esquerda { animation: ly-push-esquerda 0.5s var(--ios); }
 #app-conteudo.ly-entrar-subir { animation: ly-subir 0.55s var(--ios); }
-/* Janelas sobem como "folhas"; o fundo escurece suavemente */
-.fixed.inset-0:not(.hidden) { animation: ly-veu 0.28s ease-out; }
-.fixed.inset-0:not(.hidden) > div { animation: ly-folha 0.46s var(--ios); }
+/* Caixas de vidro esmaecem ao aparecer, uma após a outra (atraso definido em layout.js) */
+#app-conteudo .ly-caixa-entrar { animation: ly-esmaecer 0.6s var(--ios) both; }
+/* Janelas: o véu clareia/escurece e a caixa esmaece ao abrir e ao fechar */
+.fixed.inset-0:not(.hidden) { animation: ly-veu 0.3s ease-out; }
+.fixed.inset-0:not(.hidden) > div { animation: ly-esmaecer 0.45s var(--ios); }
+.ly-fantasma { position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none !important; animation: ly-veu-sumir 0.32s ease-in forwards; }
+.ly-fantasma > div { animation: ly-sumir 0.32s var(--ios) forwards; }
 #toast-area > div { animation: ly-aviso 0.42s var(--ios); }
+#toast-area > div.ly-aviso-sair { animation: ly-sumir 0.3s var(--ios) forwards; }
 /* Toque nos botões: leve "afundar" */
 #app-conteudo button:active, .fixed.inset-0 button:active { transform: scale(0.97); }
 #app-conteudo button, .fixed.inset-0 button { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 0.2s; }
