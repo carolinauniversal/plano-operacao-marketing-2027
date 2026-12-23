@@ -216,7 +216,7 @@ function cfGarantirModal() {
   document.body.insertAdjacentHTML('beforeend', `
   <div id="cfModal" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-[57] flex items-start sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="cfTitulo">
     <div class="bg-white rounded-xl w-full max-w-3xl shadow-2xl border-t-4 border-red-600 max-h-[97vh] flex flex-col">
-      <div class="px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-start gap-3">
+      <div class="shrink-0 px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-start gap-3">
         <div>
           <p class="text-[10px] font-black uppercase tracking-widest text-neutral-500">Design e Produção Audiovisual</p>
           <h2 id="cfTitulo" class="text-base font-black text-neutral-900 leading-tight">Pedido de arte ou vídeo</h2>
@@ -224,9 +224,9 @@ function cfGarantirModal() {
         </div>
         <button type="button" onclick="cfFechar()" aria-label="Fechar" class="text-neutral-400 hover:text-black text-xl leading-none px-1">×</button>
       </div>
-      <nav id="cfEtapas" class="px-3 py-2 border-b border-neutral-100 flex gap-1 overflow-x-auto custom-scrollbar text-[10px] font-bold" aria-label="Passos do formulário"></nav>
-      <form id="cfForm" novalidate onsubmit="cfEnviar(event)" oninput="cfAoMudar(event)" onchange="cfAoMudar(event)" class="relative flex-1 overflow-y-auto custom-scrollbar p-5 text-xs"></form>
-      <div id="cfRodape" class="px-5 py-3 border-t border-neutral-200 flex flex-wrap items-center gap-2"></div>
+      <nav id="cfEtapas" class="shrink-0 px-3 py-2 border-b border-neutral-100 flex gap-1 overflow-x-auto custom-scrollbar text-[10px] font-bold" aria-label="Passos do formulário"></nav>
+      <form id="cfForm" novalidate onsubmit="cfEnviar(event)" oninput="cfAoMudar(event)" onchange="cfAoMudar(event)" class="relative flex-1 min-h-0 overflow-y-auto custom-scrollbar p-5 text-xs"></form>
+      <div id="cfRodape" class="shrink-0 px-5 py-3 border-t border-neutral-200 flex flex-wrap items-center gap-2"></div>
     </div>
   </div>`);
 }
@@ -571,14 +571,14 @@ function cfGarantirModalEscopo() {
   document.body.insertAdjacentHTML('beforeend', `
   <div id="cfEscopoModal" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-[58] flex items-start sm:items-center justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="cfEscopoTitulo">
     <div class="bg-white rounded-xl w-full max-w-3xl shadow-2xl border-t-4 border-red-600 max-h-[97vh] flex flex-col">
-      <div class="px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-center gap-3">
+      <div class="shrink-0 px-5 pt-4 pb-3 border-b border-neutral-200 flex justify-between items-center gap-3">
         <h2 id="cfEscopoTitulo" class="text-base font-black text-neutral-900">Escopo do pedido</h2>
         <div class="flex items-center gap-2">
           <button type="button" id="cfEscopoImprimir" class="px-3 py-1.5 rounded-lg text-[11px] font-black border border-neutral-300 text-neutral-800 hover:bg-neutral-100">🖨 Imprimir ou PDF</button>
           <button type="button" onclick="cfFecharEscopo()" aria-label="Fechar" class="text-neutral-400 hover:text-black text-xl leading-none px-1">×</button>
         </div>
       </div>
-      <div id="cfEscopoCorpo" class="flex-1 overflow-y-auto custom-scrollbar p-5"></div>
+      <div id="cfEscopoCorpo" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-5"></div>
     </div>
   </div>`);
 }
