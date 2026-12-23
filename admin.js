@@ -106,6 +106,7 @@ function admSubAbasPermitidas() {
     { id: 'usuarios', rotulo: '👤 Usuários e acessos', ok: pode('usuarios.ver') },
     { id: 'grupos', rotulo: '🛡 Grupos e permissões', ok: pode('grupos.ver') },
     { id: 'cadastros', rotulo: '🗂 Cadastros', ok: cad },
+    { id: 'slas', rotulo: '⏱ SLAs de campanhas', ok: pode('slas_campanha.ver') },
     { id: 'auditoria', rotulo: '📜 Log de auditoria', ok: pode('auditoria.ver') }
   ].filter(s => s.ok);
 }
@@ -139,6 +140,7 @@ function admAbrir() {
 
 function admTrocarSub(id) {
   admSubAba = id;
+  if (id === 'slas') admSla.carregado = false; // relê ao entrar
   admAbrir();
 }
 
@@ -153,6 +155,7 @@ function admRenderizar() {
   else if (admSubAba === 'grupos') admRenderGrupos(alvo);
   else if (admSubAba === 'cadastros') admRenderCadastros(alvo);
   else if (admSubAba === 'auditoria') admRenderAuditoria(alvo);
+  else if (admSubAba === 'slas') admRenderSlas(alvo);
   else alvo.innerHTML = '<p class="text-xs text-neutral-500">Seu grupo não tem acesso a nenhuma área de administração.</p>';
 }
 
@@ -752,13 +755,222 @@ async function admTipoExcluir(id) {
   await recarregarDados();
 }
 
+// ---------- SLAs das campanhas de Trade ----------
+// Etapas com prazo padrão; cada tipo de ação pode ter prazo próprio. O solicitante vê os prazos
+// calculados ao final do formulário (trade_slas_previa) e a campanha guarda a fotografia (campanhas.slas).
+let admSla = { etapas: [], tipos: [], carregado: false, sim: { tipo: '', inicio: '', fim: '' } };
+const ADM_SLA_REFERENCIAS = { envio: 'Após o envio da solicitação', antes_inicio: 'Antes do início da ação', apos_fim: 'Após o encerramento da ação' };
+const ADM_SLA_MARCOS = { '': 'Informativo (sem controle)', triagem: 'Triagem concluída', decisao: 'Decisão registrada', execucao: 'Execução concluída', encerramento: 'Campanha encerrada' };
+const admSlaDias = (n, contagem) => `${n} ${contagem === 'corridos' ? (n === 1 ? 'dia corrido' : 'dias corridos') : (n === 1 ? 'dia útil' : 'dias úteis')}`;
+
+async function admSlaCarregar() {
+  const [e, t] = await Promise.all([
+    clienteSupabase.from('trade_sla_etapas').select('*').order('ordem').order('nome'),
+    clienteSupabase.from('trade_sla_tipos').select('*')
+  ]);
+  if (e.error) notificar(`Não foi possível carregar os SLAs: ${mensagemErro(e.error)}`, 'erro');
+  admSla.etapas = e.error ? [] : (e.data || []);
+  admSla.tipos = t.error ? [] : (t.data || []);
+  admSla.carregado = true;
+}
+
+async function admSlaRecarregar() {
+  await admSlaCarregar();
+  if (admSubAba === 'slas') admRenderizar();
+}
+
+function admRenderSlas(alvo) {
+  if (!admSla.carregado) {
+    alvo.innerHTML = '<p class="text-xs text-neutral-500 p-4">Carregando os SLAs...</p>';
+    admSlaRecarregar();
+    return;
+  }
+  const alterar = pode('slas_campanha.alterar');
+  const alterarTipo = pode('cad_trade_tipo_acao.alterar');
+  const etapas = admSla.etapas;
+  const ativas = etapas.filter(e => e.ativo);
+  const tipos = cadItens('trade_tipo_acao', true);
+  const especifico = (etapaId, tipoId) => admSla.tipos.find(x => x.etapa_id === etapaId && x.tipo_id === tipoId);
+  const chipQuem = r => `<span class="text-[9px] font-black px-1.5 py-0.5 rounded ${r === 'solicitante' ? 'bg-amber-100 text-amber-800' : 'bg-neutral-200 text-neutral-700'}">${r === 'solicitante' ? 'SOLICITANTE' : 'MARKETING'}</span>`;
+  const sim = admSla.sim;
+  if (!sim.tipo && tipos.length) sim.tipo = tipos[0].nome;
+  if (!sim.inicio) { const d = new Date(); d.setDate(d.getDate() + 60); sim.inicio = dataLocalISO(d); sim.fim = sim.inicio; }
+
+  alvo.innerHTML = `
+    <div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <div class="flex flex-wrap justify-between items-start gap-3 mb-3">
+        <div>
+          <h3 class="text-sm font-black text-neutral-900">Etapas e prazos padrão</h3>
+          <p class="text-[11px] text-neutral-500 max-w-3xl">Cada etapa vira um prazo mostrado ao solicitante ao final do formulário, com a data calculada para o pedido dele.
+            "Cumprida quando" liga a etapa a um momento do fluxo, para o acompanhamento no prazo / atrasado na aba Campanhas. Alterações valem para os próximos pedidos:
+            os já enviados mantêm os prazos informados, a menos que o tipo ou as datas da campanha mudem.</p>
+        </div>
+        ${alterar ? `<button type="button" onclick="admSlaEditar()" class="px-3 py-1.5 rounded bg-black text-white text-xs font-bold">+ Nova etapa</button>` : ''}
+      </div>
+      <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-xs">
+        <thead><tr class="text-left text-[10px] uppercase text-neutral-500 border-b border-neutral-200">
+          ${alterar ? '<th class="p-2"></th>' : ''}<th class="p-2">Etapa</th><th class="p-2">Prazo padrão</th><th class="p-2">Conta a partir de</th><th class="p-2">Cumprida quando</th><th class="p-2"></th></tr></thead>
+        <tbody>${etapas.map((e, i) => `
+          <tr class="border-b border-neutral-100 align-top ${e.ativo ? '' : 'bg-neutral-50 text-neutral-400'}">
+            ${alterar ? `<td class="p-2"><span class="flex flex-col">
+              <button type="button" onclick="admSlaMover('${e.id}', -1)" ${i === 0 ? 'disabled' : ''} aria-label="Subir" class="px-1 leading-none text-neutral-500 hover:text-black disabled:opacity-20">▲</button>
+              <button type="button" onclick="admSlaMover('${e.id}', 1)" ${i === etapas.length - 1 ? 'disabled' : ''} aria-label="Descer" class="px-1 leading-none text-neutral-500 hover:text-black disabled:opacity-20">▼</button></span></td>` : ''}
+            <td class="p-2 min-w-[16rem]"><p class="font-bold ${e.ativo ? 'text-neutral-900' : 'line-through'}">${escaparHtml(e.nome)} ${chipQuem(e.responsavel)}
+              ${e.ativo ? '' : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600">INATIVA</span>'}</p>
+              ${e.descricao ? `<p class="text-[11px] text-neutral-500">${escaparHtml(e.descricao)}</p>` : ''}</td>
+            <td class="p-2 font-bold whitespace-nowrap">${admSlaDias(e.dias, e.contagem)}</td>
+            <td class="p-2 whitespace-nowrap">${escaparHtml(ADM_SLA_REFERENCIAS[e.referencia] || e.referencia)}</td>
+            <td class="p-2 whitespace-nowrap">${escaparHtml(ADM_SLA_MARCOS[e.marco || ''])}</td>
+            <td class="p-2"><div class="flex flex-wrap gap-1 justify-end">
+              ${alterar ? admBtn('✎ Editar', `admSlaEditar('${e.id}')`) : ''}
+              ${alterar ? admBtn(e.ativo ? 'Desativar' : 'Ativar', `admSlaAtivar('${e.id}', ${!e.ativo})`, e.ativo ? 'border border-amber-400 text-amber-700 hover:bg-amber-50' : 'border border-emerald-400 text-emerald-700 hover:bg-emerald-50') : ''}
+              ${alterar ? admBtn('Excluir', `admSlaExcluir('${e.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50') : ''}
+            </div></td>
+          </tr>`).join('') || `<tr><td colspan="6" class="p-4 text-center text-neutral-400">Nenhuma etapa cadastrada.</td></tr>`}</tbody>
+      </table></div>
+    </div>
+
+    <div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <h3 class="text-sm font-black text-neutral-900">Prazos por tipo de ação</h3>
+      <p class="text-[11px] text-neutral-500 mb-3">Deixe em branco para usar o prazo padrão da etapa (mostrado em cinza). Quando o pedido combina mais de um tipo de ação, vale o maior prazo entre eles.
+        A antecedência mínima é a mesma de Cadastros → Tipos de ação.</p>
+      ${tipos.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-[11px]">
+        <thead><tr class="text-left text-[10px] uppercase text-neutral-500 border-b border-neutral-200">
+          <th class="p-2 min-w-[14rem]">Tipo de ação</th><th class="p-2">Antecedência mínima<br><span class="normal-case font-semibold">dias úteis antes do início</span></th>
+          ${ativas.map(e => `<th class="p-2 min-w-[7rem]">${escaparHtml(e.nome)}<br><span class="normal-case font-semibold">${escaparHtml(admSlaDias(e.dias, e.contagem))}</span></th>`).join('')}</tr></thead>
+        <tbody>${tipos.map(t => `
+          <tr class="border-b border-neutral-100">
+            <td class="p-2 font-bold text-neutral-900">${escaparHtml(t.nome)}</td>
+            <td class="p-2">${alterarTipo
+              ? `<input type="number" min="0" max="365" step="1" value="${Number((t.config || {}).dias ?? 30)}" aria-label="Antecedência mínima de ${escaparHtml(t.nome)}"
+                  onchange="admCadSalvarConfig('${t.id}', 'dias', this.value)" class="border border-neutral-300 rounded p-1.5 w-16 text-xs">`
+              : `<span class="font-bold">${Number((t.config || {}).dias ?? 30)}</span>`}</td>
+            ${ativas.map(e => {
+              const x = especifico(e.id, t.id);
+              return `<td class="p-2">${alterar
+                ? `<input type="number" min="0" max="365" step="1" value="${x ? x.dias : ''}" placeholder="${e.dias}" aria-label="${escaparHtml(e.nome)} para ${escaparHtml(t.nome)}"
+                    onchange="admSlaDefinirTipo('${e.id}', '${t.id}', this.value)" class="border rounded p-1.5 w-16 text-xs ${x ? 'border-red-400 font-bold' : 'border-neutral-300'}">`
+                : `<span class="${x ? 'font-bold' : 'text-neutral-400'}">${x ? x.dias : e.dias}</span>`}</td>`;
+            }).join('')}
+          </tr>`).join('')}</tbody>
+      </table></div>` : '<p class="text-[11px] text-neutral-400">Cadastre os tipos de ação em Cadastros → Trade Marketing → Tipos de ação.</p>'}
+    </div>
+
+    <div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <h3 class="text-sm font-black text-neutral-900">Simulação: o que o solicitante vê</h3>
+      <p class="text-[11px] text-neutral-500 mb-3">Os prazos aparecem no último passo do formulário e na tela de confirmação, calculados a partir da data de envio.</p>
+      <div class="flex flex-wrap gap-3 items-end text-xs mb-3">
+        <div><label for="admSlaSimTipo" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Tipo de ação</label>
+          <select id="admSlaSimTipo" onchange="admSla.sim.tipo=this.value; admSlaSimular()" class="${admCampo} text-xs">
+            ${tipos.map(t => `<option value="${escaparHtml(t.nome)}" ${t.nome === sim.tipo ? 'selected' : ''}>${escaparHtml(t.nome)}</option>`).join('')}</select></div>
+        <div><label for="admSlaSimInicio" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Início da ação</label>
+          <input id="admSlaSimInicio" type="date" value="${sim.inicio}" onchange="admSla.sim.inicio=this.value; admSlaSimular()" class="${admCampo} text-xs"></div>
+        <div><label for="admSlaSimFim" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Encerramento</label>
+          <input id="admSlaSimFim" type="date" value="${sim.fim}" onchange="admSla.sim.fim=this.value; admSlaSimular()" class="${admCampo} text-xs"></div>
+      </div>
+      <div id="admSlaSim" class="max-w-2xl"></div>
+    </div>`;
+  admSlaSimular();
+}
+
+async function admSlaSimular() {
+  const alvo = document.getElementById('admSlaSim');
+  if (!alvo || !admSla.sim.tipo || typeof tfHtmlSlas !== 'function') return;
+  const { data, error } = await clienteSupabase.rpc('trade_slas_previa', {
+    p_dados: { tipo_acao: admSla.sim.tipo, data_inicio: admSla.sim.inicio, data_fim: admSla.sim.fim }
+  });
+  if (!document.getElementById('admSlaSim')) return;
+  alvo.innerHTML = error ? `<p class="text-xs text-red-700">${escaparHtml(mensagemErro(error))}</p>` : tfHtmlSlas(data);
+}
+
+function admSlaEditar(id = null) {
+  if (!pode('slas_campanha.alterar')) return;
+  const e = id ? admSla.etapas.find(x => x.id === id) : null;
+  const opt = (obj, atual) => Object.entries(obj).map(([k, r]) => `<option value="${k}" ${k === (atual ?? '') ? 'selected' : ''}>${escaparHtml(r)}</option>`).join('');
+  admAbrirModal(e ? 'Editar etapa de SLA' : 'Nova etapa de SLA', `
+    <div>${admRotulo('admSlaNome', 'Nome da etapa *')}<input id="admSlaNome" name="nome" required maxlength="120" value="${escaparHtml(e ? e.nome : '')}" class="${admCampo}"></div>
+    <div>${admRotulo('admSlaDesc', 'Explicação para o solicitante')}<textarea id="admSlaDesc" name="descricao" rows="2" maxlength="500" class="${admCampo}">${escaparHtml(e ? e.descricao || '' : '')}</textarea></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>${admRotulo('admSlaResp', 'Quem cumpre *')}<select id="admSlaResp" name="responsavel" class="${admCampo}">${opt({ marketing: 'Marketing', solicitante: 'Solicitante' }, e ? e.responsavel : 'marketing')}</select></div>
+      <div>${admRotulo('admSlaMarco', 'Cumprida quando')}<select id="admSlaMarco" name="marco" class="${admCampo}">${opt(ADM_SLA_MARCOS, e ? e.marco || '' : '')}</select></div>
+      <div>${admRotulo('admSlaDias', 'Prazo padrão *')}<input id="admSlaDias" name="dias" type="number" required min="0" max="365" step="1" value="${e ? e.dias : 5}" class="${admCampo}"></div>
+      <div>${admRotulo('admSlaContagem', 'Contagem *')}<select id="admSlaContagem" name="contagem" class="${admCampo}">${opt({ uteis: 'Dias úteis (seg. a sex.)', corridos: 'Dias corridos' }, e ? e.contagem : 'uteis')}</select></div>
+      <div class="sm:col-span-2">${admRotulo('admSlaRef', 'Conta a partir de *')}<select id="admSlaRef" name="referencia" class="${admCampo}">${opt(ADM_SLA_REFERENCIAS, e ? e.referencia : 'envio')}</select></div>
+    </div>
+    <p class="text-[11px] text-neutral-500">"Cumprida quando" permite acompanhar a etapa (no prazo, atrasada, cumprida). Etapas do solicitante normalmente ficam como informativas.</p>`,
+    async (fd) => {
+      const registro = {
+        nome: String(fd.get('nome') || '').trim(), descricao: String(fd.get('descricao') || '').trim() || null,
+        responsavel: fd.get('responsavel'), marco: fd.get('marco') || null, dias: Number(fd.get('dias')),
+        contagem: fd.get('contagem'), referencia: fd.get('referencia')
+      };
+      let error, data;
+      if (e) ({ data, error } = await clienteSupabase.from('trade_sla_etapas').update(registro).eq('id', e.id).select('id'));
+      else ({ data, error } = await clienteSupabase.from('trade_sla_etapas').insert({ ...registro, ordem: Math.max(0, ...admSla.etapas.map(x => x.ordem || 0)) + 1 }).select('id'));
+      if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? admErroCadastro(error) : 'sem permissão.'}`, 'erro'); return false; }
+      notificar(e ? 'Etapa atualizada.' : 'Etapa criada.');
+      await admSlaRecarregar();
+      return true;
+    }, { rotuloSalvar: e ? 'Salvar' : 'Criar etapa' });
+}
+
+async function admSlaAtivar(id, ativo) {
+  const { data, error } = await clienteSupabase.from('trade_sla_etapas').update({ ativo }).eq('id', id).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar(ativo ? 'Etapa ativada.' : 'Etapa desativada: deixa de aparecer nos próximos pedidos.');
+  await admSlaRecarregar();
+}
+
+async function admSlaExcluir(id) {
+  const e = admSla.etapas.find(x => x.id === id);
+  if (!e) return;
+  const r = await abrirDialogo({
+    titulo: `Excluir "${e.nome}"?`, mensagem: 'Os prazos específicos por tipo desta etapa também serão excluídos. Campanhas já enviadas mantêm os prazos informados.',
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { data, error } = await clienteSupabase.from('trade_sla_etapas').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar('Etapa excluída.');
+  await admSlaRecarregar();
+}
+
+async function admSlaMover(id, direcao) {
+  const lista = [...admSla.etapas];
+  const i = lista.findIndex(x => x.id === id);
+  if (!lista[i + direcao]) return;
+  [lista[i], lista[i + direcao]] = [lista[i + direcao], lista[i]];
+  for (const [n, x] of lista.entries()) {
+    if (x.ordem === n + 1) continue;
+    const { error } = await clienteSupabase.from('trade_sla_etapas').update({ ordem: n + 1 }).eq('id', x.id);
+    if (error) { notificar(`Não foi possível reordenar: ${mensagemErro(error)}`, 'erro'); break; }
+  }
+  await admSlaRecarregar();
+}
+
+// Prazo específico de um tipo (em branco = volta ao padrão da etapa)
+async function admSlaDefinirTipo(etapaId, tipoId, valor) {
+  const texto = String(valor).trim();
+  let error;
+  if (texto === '') {
+    ({ error } = await clienteSupabase.from('trade_sla_tipos').delete().eq('etapa_id', etapaId).eq('tipo_id', tipoId));
+  } else {
+    const dias = Math.round(Number(texto));
+    if (!Number.isFinite(dias) || dias < 0 || dias > 365) { notificar('O prazo deve ficar entre 0 e 365 dias.', 'erro'); admRenderizar(); return; }
+    ({ error } = await clienteSupabase.from('trade_sla_tipos').upsert({ etapa_id: etapaId, tipo_id: tipoId, dias }, { onConflict: 'etapa_id,tipo_id' }));
+  }
+  if (error) { notificar(`Não foi possível salvar: ${mensagemErro(error)}`, 'erro'); admRenderizar(); return; }
+  notificar(texto === '' ? 'Voltou ao prazo padrão da etapa.' : 'Prazo específico salvo.');
+  await admSlaRecarregar();
+}
+
 // ---------- 4. Log de auditoria ----------
 const ADM_TABELAS = {
   tarefas: 'Atividades', tarefa_anotacoes: 'Anotações das atividades', tarefa_arquivos: 'Arquivos das atividades',
   projetos: 'Projetos', pilares_investimento: 'Pilares', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
   tipos_gasto: 'Tipos de gasto', projeto_kpis: 'KPIs', kpi_afericoes: 'Aferições de KPI', compras: 'Compras', compra_parcelas: 'Parcelas de compras',
   usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros',
-  campanhas: 'Campanhas de Trade'
+  campanhas: 'Campanhas de Trade', trade_sla_etapas: 'SLAs de campanhas', trade_sla_tipos: 'SLAs por tipo de ação'
 };
 const ADM_OPERACOES = {
   INSERT: { rotulo: 'Inclusão', classe: 'bg-emerald-100 text-emerald-800' },
