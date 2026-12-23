@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122403">
+  <link rel="stylesheet" href="layout.css?v=2026122404">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -25,6 +25,18 @@
     .custom-scrollbar::-webkit-scrollbar-thumb {
       background: #cbd5e1;
       border-radius: 4px;
+    }
+    /* Kanban: as colunas rolam dentro do quadro (setas ← →), sem barra e sem alargar a página */
+    #kbQuadro { min-width: 0; max-width: 100%; }
+    @media (min-width: 768px) {
+      #kbQuadro {
+        grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 1fr);
+        overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-behavior: smooth;
+        scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain;
+      }
+      #kbQuadro::-webkit-scrollbar { display: none; }
+      /* position: relative prende os rótulos invisíveis (sr-only, absolutos) dentro da coluna; sem isso eles alargam a página */
+      #kbQuadro > * { position: relative; min-width: 0; scroll-snap-align: start; }
     }
     /* Relatórios: números alinhados nas tabelas */
     .rel-tabela table td, .rel-tabela table th { font-variant-numeric: tabular-nums; }
@@ -313,8 +325,8 @@
             <button type="button" onclick="kbRolar(-1)" aria-label="Colunas anteriores" class="w-7 h-7 rounded-full border border-neutral-300 hover:bg-neutral-100">←</button>
             <button type="button" onclick="kbRolar(1)" aria-label="Próximas colunas" class="w-7 h-7 rounded-full border border-neutral-300 hover:bg-neutral-100">→</button>
           </div>
-          <div id="kbQuadro" class="grid grid-cols-1 gap-4 md:grid-cols-none md:grid-flow-col md:auto-cols-[minmax(16rem,1fr)] md:overflow-x-auto md:snap-x md:pb-3 custom-scrollbar">
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
+          <div id="kbQuadro" class="grid grid-cols-1 gap-4">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">A Fazer</span>
                 <span id="kanban-c-afazer" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -322,7 +334,7 @@
               <div id="coluna-k-afazer" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Produção</span>
                 <span id="kanban-c-producao" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -330,7 +342,7 @@
               <div id="coluna-k-producao" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Pausa</span>
                 <span id="kanban-c-pausa" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -338,7 +350,7 @@
               <div id="coluna-k-pausa" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Aprovação</span>
                 <span id="kanban-c-aprovacao" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -346,7 +358,7 @@
               <div id="coluna-k-aprovacao" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Concluído</span>
                 <span id="kanban-c-concluido" class="text-xs bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded">0</span>
@@ -3269,22 +3281,22 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122403"></script>
-  <script src="projetos-arquivos.js?v=2026122403"></script>
-  <script src="relatorios.js?v=2026122403"></script>
-  <script src="notificacoes.js?v=2026122403"></script>
-  <script src="transferencia-lote.js?v=2026122403"></script>
-  <script src="kanban-filtros.js?v=2026122403"></script>
-  <script src="subatividades.js?v=2026122403"></script>
-  <script src="arquivos-atividade.js?v=2026122403"></script>
-  <script src="painel-ao-vivo.js?v=2026122403"></script>
-  <script src="compras.js?v=2026122403"></script>
-  <script src="tempo-real.js?v=2026122403"></script>
-  <script src="editar-atividade.js?v=2026122403"></script>
-  <script src="admin.js?v=2026122403"></script>
-  <script src="trade-formulario.js?v=2026122403"></script>
-  <script src="campanhas.js?v=2026122403"></script>
-  <script src="criacao-formulario.js?v=2026122403"></script>
-  <script src="layout.js?v=2026122403"></script>
+  <script src="kpis.js?v=2026122404"></script>
+  <script src="projetos-arquivos.js?v=2026122404"></script>
+  <script src="relatorios.js?v=2026122404"></script>
+  <script src="notificacoes.js?v=2026122404"></script>
+  <script src="transferencia-lote.js?v=2026122404"></script>
+  <script src="kanban-filtros.js?v=2026122404"></script>
+  <script src="subatividades.js?v=2026122404"></script>
+  <script src="arquivos-atividade.js?v=2026122404"></script>
+  <script src="painel-ao-vivo.js?v=2026122404"></script>
+  <script src="compras.js?v=2026122404"></script>
+  <script src="tempo-real.js?v=2026122404"></script>
+  <script src="editar-atividade.js?v=2026122404"></script>
+  <script src="admin.js?v=2026122404"></script>
+  <script src="trade-formulario.js?v=2026122404"></script>
+  <script src="campanhas.js?v=2026122404"></script>
+  <script src="criacao-formulario.js?v=2026122404"></script>
+  <script src="layout.js?v=2026122404"></script>
 </body>
 </html>
