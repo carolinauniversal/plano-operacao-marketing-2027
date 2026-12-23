@@ -189,6 +189,7 @@ function kfFinalizar(totalGeral) {
     }
   });
   kfEl('kfResultado').textContent = `${exibidas} de ${totalGeral} atividade(s)`;
+  requestAnimationFrame(kbAtualizarDica);
   kfEl('kfLimpar').classList.toggle('hidden', !algumFiltro);
   kfEl('kfBotaoFiltros').textContent = qtd ? `Filtros (${qtd})` : 'Filtros';
   kfEl('kfPeriodos').querySelectorAll('button').forEach(b => {
@@ -201,6 +202,26 @@ function kfFinalizar(totalGeral) {
     b.classList.toggle('text-neutral-700', !ativo);
     b.classList.toggle('border-neutral-300', !ativo);
   });
+}
+
+// Quadro mais largo que a tela: mostra a dica e as setas para rolar entre as colunas
+function kbAtualizarDica() {
+  const q = kfEl('kbQuadro'), d = kfEl('kbDica');
+  if (!q || !d) return;
+  // Reage também ao recolher o menu lateral e ao abrir a aba (não só ao redimensionar a janela)
+  if (!kbAtualizarDica.obs && typeof ResizeObserver === 'function') {
+    kbAtualizarDica.obs = new ResizeObserver(() => kbAtualizarDica());
+    kbAtualizarDica.obs.observe(q);
+  }
+  const sobra = q.scrollWidth - q.clientWidth > 4;
+  d.classList.toggle('hidden', !sobra);
+  d.classList.toggle('flex', sobra);
+}
+function kbRolar(direcao) {
+  const q = kfEl('kbQuadro');
+  if (!q) return;
+  const coluna = q.firstElementChild ? q.firstElementChild.getBoundingClientRect().width + 16 : 300;
+  q.scrollBy({ left: direcao * coluna, behavior: 'smooth' });
 }
 
 function kfMudou() {
