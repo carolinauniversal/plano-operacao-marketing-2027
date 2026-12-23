@@ -29,7 +29,22 @@ const ADM_LISTAS = [
   { lista: 'trade_objetivo', rotulo: 'Objetivos', ajuda: 'Objetivos da ação. Objetivos de faturamento, mix ou capacitação abrem os campos de resultado esperado correspondentes.' },
   { lista: 'trade_publico', rotulo: 'Públicos-alvo', ajuda: 'Públicos que a ação pretende atingir.' },
   { lista: 'trade_marca', rotulo: 'Marcas e categorias', ajuda: 'Marcas e categorias do formulário e do indicador de investimento por marca. Sem nenhuma cadastrada, o formulário mostra um campo de texto livre.' },
-  { lista: 'trade_contrapartida', rotulo: 'Contrapartidas', ajuda: 'Contrapartidas que o cliente pode oferecer.' }
+  { lista: 'trade_contrapartida', rotulo: 'Contrapartidas', ajuda: 'Contrapartidas que o cliente pode oferecer.' },
+  // Formulário de pedidos de arte e vídeo (criacao-formulario.js)
+  { lista: 'criacao_tipo_solicitacao', secao: 'Pedidos de criação', rotulo: 'Tipos de solicitação', ajuda: 'Arte, vídeo ou arte e vídeo. A regra define quais blocos de perguntas o formulário mostra; o destino da atividade de cada tipo fica em Admin → Pedidos de criação.',
+    cfg: { chave: 'blocos', tipo: 'select', rotulo: 'Perguntas', padrao: 'design', opcoes: { design: 'Bloco de Design', video: 'Bloco de Vídeo', ambos: 'Design e Vídeo' } } },
+  { lista: 'criacao_tipo_trabalho', rotulo: 'Tipos de trabalho', ajuda: 'Criação do zero, adaptação ou atualização. Marque os que pedem o link do material original e o que muda nele.',
+    cfg: { chave: 'exige_original', tipo: 'bool', rotulo: 'Pede o link do original', padrao: false } },
+  { lista: 'criacao_departamento', rotulo: 'Departamentos', ajuda: 'Área de quem acompanha o pedido. Sem nenhum cadastrado, o formulário não pode ser enviado.' },
+  { lista: 'criacao_marca', rotulo: 'Marcas e assinaturas', ajuda: 'Marca ou assinatura do material. Um item com "mais de uma" no nome abre o campo para indicar as marcas e o destaque.' },
+  { lista: 'criacao_acao_esperada', rotulo: 'Ações esperadas do público', ajuda: 'O que o público precisa fazer. Itens com "apenas" no nome (ex.: Apenas ficar informado) não pedem link nem contato de destino.' },
+  { lista: 'criacao_canal', rotulo: 'Canais e locais de uso', ajuda: 'Onde cada peça será usada, na lista de entregas.' },
+  { lista: 'criacao_formato', rotulo: 'Formatos e proporções', ajuda: 'Formato de cada peça na lista de entregas. Mantenha a opção "Preciso de orientação do Marketing".' },
+  { lista: 'criacao_estado_texto', rotulo: 'Estados do texto', ajuda: 'Estado do texto da peça. Marque os que pedem o texto final colado ou anexado; os demais pedem os pontos e quem valida.',
+    cfg: { chave: 'texto_final', tipo: 'bool', rotulo: 'Pede o texto final', padrao: false } },
+  { lista: 'criacao_escopo_video', rotulo: 'Etapas de produção de vídeo', ajuda: 'Escopo do vídeo (marcação múltipla). Itens com "grava" no nome abrem participantes e gravação; com "edi" ou "adapta", os materiais para edição.' },
+  { lista: 'criacao_tom_video', rotulo: 'Tons de vídeo', ajuda: 'Como o vídeo deve soar.' },
+  { lista: 'criacao_uso_peca', rotulo: 'Uso digital ou impresso', ajuda: 'Uso das artes. Itens com "impress" no nome pedem as especificações da gráfica; com "digital", formato e dimensões.' }
 ];
 
 // Modelos de detalhamento do tipo de ação (mesmos nomes de trade-formulario.js)
@@ -107,6 +122,7 @@ function admSubAbasPermitidas() {
     { id: 'grupos', rotulo: '🛡 Grupos e permissões', ok: pode('grupos.ver') },
     { id: 'cadastros', rotulo: '🗂 Cadastros', ok: cad },
     { id: 'slas', rotulo: '⏱ SLAs de campanhas', ok: pode('slas_campanha.ver') },
+    { id: 'criacao', rotulo: '🎨 Pedidos de criação', ok: podeAlgum('pedidos_criacao.ver', 'criacao_destinos.ver', 'criacao_destinos.alterar') },
     { id: 'auditoria', rotulo: '📜 Log de auditoria', ok: pode('auditoria.ver') }
   ].filter(s => s.ok);
 }
@@ -141,6 +157,7 @@ function admAbrir() {
 function admTrocarSub(id) {
   admSubAba = id;
   if (id === 'slas') admSla.carregado = false; // relê ao entrar
+  if (id === 'criacao') admCri.carregado = false;
   admAbrir();
 }
 
@@ -156,6 +173,7 @@ function admRenderizar() {
   else if (admSubAba === 'cadastros') admRenderCadastros(alvo);
   else if (admSubAba === 'auditoria') admRenderAuditoria(alvo);
   else if (admSubAba === 'slas') admRenderSlas(alvo);
+  else if (admSubAba === 'criacao') admRenderCriacao(alvo);
   else alvo.innerHTML = '<p class="text-xs text-neutral-500">Seu grupo não tem acesso a nenhuma área de administração.</p>';
 }
 
@@ -548,10 +566,28 @@ function admHtmlLista(meta) {
       ${Object.entries(ADM_CORES).map(([k, c]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${c.rotulo}</option>`).join('')}</select>`;
   const seletorModelo = (id, atual, extra = '') => `<select ${id ? `id="${id}"` : ''} ${extra} aria-label="Modelo de detalhamento" class="border border-neutral-300 rounded p-2 text-xs">
       ${Object.entries(ADM_MODELOS_TRADE).map(([k, r]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  const cfg = meta.cfg;
+  // Regra do item (pedidos de criação): menu de opções ou caixa de marcar
+  const controleCfg = (c, idNovo) => {
+    const atual = c ? ((c.config || {})[cfg.chave] ?? cfg.padrao) : cfg.padrao;
+    const nome = c ? escaparHtml(c.nome) : 'novo item';
+    const ao = c ? `onchange="admCadSalvarCfg('${c.id}', this.${cfg.tipo === 'bool' ? 'checked' : 'value'})"` : '';
+    if (cfg.tipo === 'bool') {
+      return `<label class="flex items-center gap-1.5 text-[10px] font-bold text-neutral-600"><input type="checkbox" ${idNovo ? `id="${idNovo}"` : ''} ${atual === true ? 'checked' : ''} ${ao}
+        aria-label="${escaparHtml(cfg.rotulo)}: ${nome}" class="accent-red-600"> ${escaparHtml(cfg.rotulo)}</label>`;
+    }
+    return `<select ${idNovo ? `id="${idNovo}"` : ''} ${ao} aria-label="${escaparHtml(cfg.rotulo)}: ${nome}" class="border border-neutral-300 rounded p-2 text-xs">
+      ${Object.entries(cfg.opcoes).map(([k, r]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${escaparHtml(r)}</option>`).join('')}</select>`;
+  };
+  const textoCfg = c => {
+    const atual = (c.config || {})[cfg.chave] ?? cfg.padrao;
+    return cfg.tipo === 'bool' ? (atual === true ? escaparHtml(cfg.rotulo) : '') : escaparHtml(cfg.opcoes[atual] || '');
+  };
   const extrasNovo = prio ? `<div><label for="admCadNovaCor" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Cor</label>${seletorCor('admCadNovaCor', 'cinza')}</div>`
     : tipoTrade ? `<div><label for="admCadNovoDias" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Antecedência (dias úteis)</label>
         <input id="admCadNovoDias" type="number" min="0" max="365" step="1" value="30" class="border border-neutral-300 rounded p-2 text-xs w-24"></div>
-      <div><label for="admCadNovoModelo" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Modelo</label>${seletorModelo('admCadNovoModelo', 'outros')}</div>` : '';
+      <div><label for="admCadNovoModelo" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Modelo</label>${seletorModelo('admCadNovoModelo', 'outros')}</div>`
+    : cfg ? `<div class="pb-2">${controleCfg(null, 'admCadNovoCfg')}</div>` : '';
   return `
     <div class="mb-3">
       <h3 class="text-sm font-black text-neutral-900">${escaparHtml(meta.rotulo)}</h3>
@@ -576,6 +612,7 @@ function admHtmlLista(meta) {
                   onchange="admCadSalvarConfig('${c.id}', 'dias', this.value)" class="border border-neutral-300 rounded p-1.5 text-xs w-16"> dias úteis</label>
                ${seletorModelo('', (c.config || {}).modelo || 'outros', `onchange="admCadSalvarConfig('${c.id}', 'modelo', this.value)"`)}`
             : `<span class="text-[10px] text-neutral-500">${Number((c.config || {}).dias ?? 30)} dias úteis · ${escaparHtml(ADM_MODELOS_TRADE[(c.config || {}).modelo] || 'Outros')}</span>`) : ''}
+          ${cfg ? (alterar ? controleCfg(c) : `<span class="text-[10px] text-neutral-500">${textoCfg(c)}</span>`) : ''}
           ${alterar ? admBtn('✎ Renomear', `admCadRenomear('${c.id}')`) : ''}
           ${alterar ? admBtn(c.ativo ? 'Desativar' : 'Ativar', `admCadSalvar('${c.id}', { ativo: ${!c.ativo} })`, c.ativo ? 'border border-amber-400 text-amber-700 hover:bg-amber-50' : 'border border-emerald-400 text-emerald-700 hover:bg-emerald-50') : ''}
           ${excluir ? admBtn('Excluir', `admCadExcluir('${c.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50') : ''}
@@ -630,6 +667,11 @@ async function admCadAdicionar(e) {
       if (lista === 'trade_tipo_acao') {
         registro.config = { dias: Number(document.getElementById('admCadNovoDias').value || 30), modelo: document.getElementById('admCadNovoModelo').value };
       }
+      const meta = ADM_LISTAS.find(l => l.lista === lista);
+      const campoCfg = document.getElementById('admCadNovoCfg');
+      if (meta && meta.cfg && campoCfg) {
+        registro.config = { [meta.cfg.chave]: meta.cfg.tipo === 'bool' ? campoCfg.checked : campoCfg.value };
+      }
       ({ error } = await clienteSupabase.from('cadastro_opcoes').insert(registro));
     }
     if (error) { notificar(`Não foi possível adicionar: ${admErroCadastro(error)}`, 'erro'); return; }
@@ -665,6 +707,15 @@ async function admCadSalvarConfig(id, chave, valor) {
   } else {
     config.modelo = valor;
   }
+  if (await admCadSalvar(id, { config })) notificar(`"${c.nome}" atualizado.`);
+}
+
+// Regra do item nas listas dos pedidos de criação (blocos do formulário, pede original, pede texto final)
+async function admCadSalvarCfg(id, valor) {
+  const c = admCadastros.find(x => x.id === id);
+  const meta = c && ADM_LISTAS.find(l => l.lista === c.lista);
+  if (!meta || !meta.cfg) return;
+  const config = { ...(c.config || {}), [meta.cfg.chave]: valor };
   if (await admCadSalvar(id, { config })) notificar(`"${c.nome}" atualizado.`);
 }
 
@@ -964,13 +1015,206 @@ async function admSlaDefinirTipo(etapaId, tipoId, valor) {
   await admSlaRecarregar();
 }
 
+// ---------- Pedidos de criação (Design e Produção Audiovisual) ----------
+// Link do formulário público, destino das atividades (por tipo de solicitação, com um padrão para a triagem)
+// e a lista dos pedidos recebidos com a atividade gerada.
+let admCri = { destinos: [], pedidos: [], carregado: false, carregando: false };
+
+async function admCriCarregar() {
+  if (admCri.carregando) return;
+  admCri.carregando = true;
+  const verDestinos = podeAlgum('criacao_destinos.ver', 'criacao_destinos.alterar');
+  const [d, p] = await Promise.all([
+    verDestinos ? clienteSupabase.from('criacao_destinos').select('*') : Promise.resolve({ data: [] }),
+    pode('pedidos_criacao.ver')
+      ? clienteSupabase.from('pedidos_criacao').select('id,codigo,origem,titulo,tipo_solicitacao,marca,solicitante_nome,solicitante_departamento,solicitante_email,data_uso,data_limite,tarefa_id,criado_em')
+          .order('criado_em', { ascending: false }).limit(200)
+      : Promise.resolve({ data: [] })
+  ]);
+  admCri.carregando = false;
+  if (d.error || p.error) {
+    notificar(`Não foi possível carregar os pedidos de criação: ${mensagemErro(d.error || p.error)}`, 'erro');
+    return;
+  }
+  admCri.destinos = d.data || [];
+  admCri.pedidos = p.data || [];
+  admCri.carregado = true;
+  admRenderizar();
+}
+
+function admCriLink() { return `${location.origin}${location.pathname}#solicitar-criacao`; }
+
+async function admCriCopiarLink() {
+  try {
+    await navigator.clipboard.writeText(admCriLink());
+    notificar('Link do formulário copiado. Qualquer departamento pode pedir, sem login.');
+  } catch (e) {
+    await abrirDialogo({ titulo: 'Link do formulário', mensagem: admCriLink(), botoes: [{ rotulo: 'Fechar', valor: null }] });
+  }
+}
+
+function admRenderCriacao(alvo) {
+  if (!admCri.carregado) {
+    alvo.innerHTML = '<div class="glass-card p-5 rounded-xl border border-neutral-200 text-xs text-neutral-500">Carregando pedidos de criação...</div>';
+    admCriCarregar();
+    return;
+  }
+  const verDestinos = podeAlgum('criacao_destinos.ver', 'criacao_destinos.alterar');
+  const alterar = pode('criacao_destinos.alterar');
+  const tipos = cadItens('criacao_tipo_solicitacao').filter(t => t.ativo || admCri.destinos.some(d => d.tipo_id === t.id));
+  const linhas = [{ id: '', nome: 'Padrão (triagem do Marketing)', ajuda: 'Vale para os tipos sem destino próprio.' }, ...tipos.map(t => ({ id: t.id, nome: t.nome, ativo: t.ativo }))];
+  const pessoas = usuarios.filter(u => u.status === 'ativo' && u.recebeAtividades).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opt = (valor, rotulo, atual) => `<option value="${escaparHtml(valor)}" ${valor === atual ? 'selected' : ''}>${escaparHtml(rotulo)}</option>`;
+  const padrao = admCri.destinos.find(d => !d.tipo_id);
+
+  const htmlDestino = l => {
+    const d = admCri.destinos.find(x => (x.tipo_id || '') === l.id) || null;
+    const projeto = d ? projetos.find(p => p.id === d.projeto_id) : null;
+    const pilar = projeto ? projeto.pilares.find(p => p.id === d.pilar_id) : null;
+    const resp = d ? (usuarios.find(u => u.id === d.responsavel_id) || {}).nome : '';
+    const chave = l.id || 'padrao';
+    if (!alterar) {
+      return `<tr class="align-top"><td class="p-2 font-bold text-neutral-900">${escaparHtml(l.nome)}</td>
+        <td class="p-2" colspan="4">${d ? `${escaparHtml(resp || '—')} · ${escaparHtml(projeto ? projeto.nome : '—')} / ${escaparHtml(pilar ? pilar.nome : '—')}${d.prioridade ? ` · ${escaparHtml(d.prioridade)}` : ''}`
+          : `<span class="text-neutral-500">${l.id ? (padrao ? 'Usa o destino padrão' : 'Sem destino') : 'Sem destino padrão'}</span>`}</td></tr>`;
+    }
+    const projAtual = d ? d.projeto_id : '';
+    const projSel = projetos.find(p => p.id === projAtual);
+    return `<tr class="align-top" data-destino="${chave}">
+      <td class="p-2"><p class="font-bold text-neutral-900">${escaparHtml(l.nome)}${l.ativo === false ? ' <span class="text-[9px] px-1 rounded bg-neutral-200 text-neutral-600">INATIVO</span>' : ''}</p>
+        <p class="text-[10px] text-neutral-500">${escaparHtml(l.ajuda || (d ? '' : (padrao ? 'Sem destino próprio: usa o padrão.' : 'Sem destino próprio.')))}</p></td>
+      <td class="p-2"><select id="admCriResp_${chave}" aria-label="Responsável: ${escaparHtml(l.nome)}" class="${admCampo} text-xs"><option value="">Selecione...</option>
+        ${pessoas.map(u => opt(u.id, u.nome, d ? d.responsavel_id : '')).join('')}</select></td>
+      <td class="p-2"><select id="admCriProj_${chave}" aria-label="Projeto: ${escaparHtml(l.nome)}" onchange="admCriTrocarProjeto('${chave}')" class="${admCampo} text-xs"><option value="">Selecione...</option>
+        ${projetos.map(p => opt(p.id, p.nome, projAtual)).join('')}</select>
+        <select id="admCriPilar_${chave}" aria-label="Pilar: ${escaparHtml(l.nome)}" class="${admCampo} text-xs mt-1"><option value="">Pilar...</option>
+        ${(projSel ? projSel.pilares : []).map(p => opt(p.id, p.nome, d ? d.pilar_id : '')).join('')}</select></td>
+      <td class="p-2"><select id="admCriPrio_${chave}" aria-label="Prioridade: ${escaparHtml(l.nome)}" class="${admCampo} text-xs"><option value="">Média (padrão)</option>
+        ${cadNomes('prioridade').map(n => opt(n, n, d ? (d.prioridade || '') : '')).join('')}</select></td>
+      <td class="p-2 whitespace-nowrap space-y-1">
+        ${admBtn(d ? 'Salvar' : 'Definir', `admCriSalvarDestino('${l.id}')`, 'bg-red-600 hover:bg-red-700 text-white')}
+        ${d ? admBtn(l.id ? 'Usar o padrão' : 'Remover', `admCriRemoverDestino('${d.id}')`, 'border border-neutral-300 text-neutral-700 hover:bg-neutral-100') : ''}</td>
+    </tr>`;
+  };
+
+  const tarefaDe = id => (typeof tarefas !== 'undefined' ? tarefas : []).find(t => t.id === id);
+  const htmlPedido = p => {
+    const t = p.tarefa_id ? tarefaDe(p.tarefa_id) : null;
+    const resp = t ? (nomesEquipe.get(t.colaboradorId) || (usuarios.find(u => u.id === t.colaboradorId) || {}).nome || '') : '';
+    const atividade = p.tarefa_id
+      ? (t ? `<button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="text-left hover:underline"><span class="font-bold">${escaparHtml(rotuloStatus(t.status))}</span><br><span class="text-[10px] text-neutral-500">${escaparHtml(resp)}</span></button>`
+           : '<span class="text-[10px] text-neutral-500">Atividade criada</span>')
+      : `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">SEM ATIVIDADE</span>
+         ${pode('pedidos_criacao.alterar') ? `<br>${admBtn('Gerar atividade', `admCriGerarAtividade('${p.id}')`, 'mt-1 bg-red-600 hover:bg-red-700 text-white')}` : ''}`;
+    return `<tr class="align-top">
+      <td class="p-2 whitespace-nowrap"><button type="button" onclick="cfAbrirEscopo('${escaparHtml(p.codigo)}')" class="font-black text-red-700 hover:underline">${escaparHtml(p.codigo)}</button>
+        <br><span class="text-[10px] text-neutral-500">${escaparHtml(new Date(p.criado_em).toLocaleDateString('pt-BR'))}${p.origem === 'interno' ? ' · interno' : ''}</span></td>
+      <td class="p-2"><p class="font-bold text-neutral-900">${escaparHtml(p.titulo)}</p><p class="text-[10px] text-neutral-500">${escaparHtml(p.tipo_solicitacao)} · ${escaparHtml(p.marca)}</p></td>
+      <td class="p-2">${escaparHtml(p.solicitante_nome)}<br><span class="text-[10px] text-neutral-500">${escaparHtml(p.solicitante_departamento)}</span></td>
+      <td class="p-2 whitespace-nowrap">${escaparHtml(formatarData(p.data_uso))}${p.data_limite ? `<br><span class="text-[10px] text-neutral-500">arquivo até ${escaparHtml(formatarData(p.data_limite))}</span>` : ''}</td>
+      <td class="p-2">${atividade}</td>
+    </tr>`;
+  };
+  const semAtividade = admCri.pedidos.filter(p => !p.tarefa_id).length;
+
+  alvo.innerHTML = `
+    <div class="glass-card p-5 rounded-xl border border-neutral-200 space-y-2">
+      <div class="flex flex-wrap justify-between items-start gap-3">
+        <div>
+          <h3 class="text-sm font-black text-neutral-900">Formulário de pedidos de arte e vídeo</h3>
+          <p class="text-[11px] text-neutral-500 max-w-2xl">Único para todos os departamentos e sem login. Cada pedido gera uma atividade para o destino abaixo, com o escopo completo anexado.
+            As opções dos menus ficam em Cadastros → Pedidos de criação.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${admBtn('🔗 Copiar link do formulário', 'admCriCopiarLink()')}
+          ${admBtn('🎨 Abrir formulário', 'cfAbrir()', 'bg-red-600 hover:bg-red-700 text-white')}
+        </div>
+      </div>
+      <p class="text-[11px] text-neutral-600 break-all"><span class="font-bold">Link:</span> ${escaparHtml(admCriLink())}</p>
+    </div>
+
+    ${verDestinos ? `<div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <h3 class="text-sm font-black text-neutral-900">Para quem vai a atividade</h3>
+      <p class="text-[11px] text-neutral-500 mb-3">Todo pedido começa na triagem do Marketing: defina o destino padrão para a pessoa da triagem, que confere o pedido e transfere para Design ou Vídeo.
+        Se preferir, cada tipo de solicitação pode ir direto para alguém. Sem nenhum destino, o pedido fica salvo sem atividade e a gestão é avisada.</p>
+      ${!padrao ? '<p class="mb-3 p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-900">Defina o destino padrão para que nenhum pedido fique sem atividade.</p>' : ''}
+      <div class="overflow-x-auto"><table class="w-full text-xs">
+        <thead class="text-[10px] uppercase text-neutral-500 text-left"><tr><th class="p-2">Tipo de solicitação</th><th class="p-2">Responsável</th><th class="p-2">Projeto e pilar</th><th class="p-2">Prioridade</th><th class="p-2"></th></tr></thead>
+        <tbody class="divide-y divide-neutral-100">${linhas.map(htmlDestino).join('')}</tbody>
+      </table></div>
+      <p class="text-[10px] text-neutral-500 mt-2">A atividade nasce em "A Fazer", com prazo na data limite do arquivo aprovado (ou na data de uso) e o anexo "Escopo do pedido".
+        Faltando informação, pause com o motivo "Aguardando informações do solicitante" e registre a pendência.</p>
+    </div>` : ''}
+
+    ${pode('pedidos_criacao.ver') ? `<div class="glass-card p-5 rounded-xl border border-neutral-200">
+      <div class="flex flex-wrap justify-between items-end gap-2 mb-3">
+        <div><h3 class="text-sm font-black text-neutral-900">Pedidos recebidos</h3>
+          <p class="text-[11px] text-neutral-500">${admCri.pedidos.length} pedido(s)${semAtividade ? ` · <strong class="text-amber-700">${semAtividade} sem atividade</strong>` : ''}. Clique no código para ver o escopo.</p></div>
+        ${admBtn('↻ Atualizar', 'admCri.carregado = false; admRenderizar()')}
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-xs">
+        <thead class="text-[10px] uppercase text-neutral-500 text-left"><tr><th class="p-2">Código</th><th class="p-2">Pedido</th><th class="p-2">Solicitante</th><th class="p-2">Uso</th><th class="p-2">Atividade</th></tr></thead>
+        <tbody class="divide-y divide-neutral-100">${admCri.pedidos.map(htmlPedido).join('') || '<tr><td colspan="5" class="p-4 text-center text-neutral-400">Nenhum pedido recebido ainda.</td></tr>'}</tbody>
+      </table></div>
+    </div>` : ''}`;
+}
+
+function admCriTrocarProjeto(chave) {
+  const proj = projetos.find(p => p.id === document.getElementById(`admCriProj_${chave}`).value);
+  document.getElementById(`admCriPilar_${chave}`).innerHTML = '<option value="">Pilar...</option>'
+    + (proj ? proj.pilares.map(p => `<option value="${escaparHtml(p.id)}">${escaparHtml(p.nome)}</option>`).join('') : '');
+}
+
+async function admCriSalvarDestino(tipoId) {
+  const chave = tipoId || 'padrao';
+  const valor = id => document.getElementById(`admCri${id}_${chave}`).value;
+  const registro = { tipo_id: tipoId || null, responsavel_id: valor('Resp'), projeto_id: valor('Proj'), pilar_id: valor('Pilar'), prioridade: valor('Prio') || null };
+  if (!registro.responsavel_id || !registro.projeto_id || !registro.pilar_id) {
+    notificar('Escolha o responsável, o projeto e o pilar.', 'erro');
+    return;
+  }
+  const atual = admCri.destinos.find(d => (d.tipo_id || '') === (tipoId || ''));
+  const { data, error } = atual
+    ? await clienteSupabase.from('criacao_destinos').update(registro).eq('id', atual.id).select('id')
+    : await clienteSupabase.from('criacao_destinos').insert(registro).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar('Destino salvo.');
+  admCri.carregado = false;
+  admRenderizar();
+}
+
+async function admCriRemoverDestino(id) {
+  const d = admCri.destinos.find(x => x.id === id);
+  if (!d) return;
+  const r = await abrirDialogo({
+    titulo: d.tipo_id ? 'Usar o destino padrão?' : 'Remover o destino padrão?',
+    mensagem: d.tipo_id ? 'Os próximos pedidos deste tipo irão para o destino padrão.' : 'Tipos sem destino próprio ficarão sem atividade até um novo destino ser definido.',
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Confirmar', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { data, error } = await clienteSupabase.from('criacao_destinos').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível remover: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar('Destino removido.');
+  admCri.carregado = false;
+  admRenderizar();
+}
+
+async function admCriGerarAtividade(pedidoId) {
+  const { error } = await clienteSupabase.rpc('criacao_gerar_atividade', { p_pedido: pedidoId });
+  if (error) { notificar(`Não foi possível gerar a atividade: ${mensagemErro(error)}`, 'erro'); return; }
+  notificar('Atividade gerada com o escopo anexado.');
+  admCri.carregado = false;
+  await recarregarDados();
+}
+
 // ---------- 4. Log de auditoria ----------
 const ADM_TABELAS = {
   tarefas: 'Atividades', tarefa_anotacoes: 'Anotações das atividades', tarefa_arquivos: 'Arquivos das atividades',
   projetos: 'Projetos', pilares_investimento: 'Pilares', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
   tipos_gasto: 'Tipos de gasto', projeto_kpis: 'KPIs', kpi_afericoes: 'Aferições de KPI', compras: 'Compras', compra_parcelas: 'Parcelas de compras',
   usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros',
-  campanhas: 'Campanhas de Trade', trade_sla_etapas: 'SLAs de campanhas', trade_sla_tipos: 'SLAs por tipo de ação'
+  campanhas: 'Campanhas de Trade', trade_sla_etapas: 'SLAs de campanhas', trade_sla_tipos: 'SLAs por tipo de ação',
+  pedidos_criacao: 'Pedidos de criação', criacao_destinos: 'Destino dos pedidos de criação'
 };
 const ADM_OPERACOES = {
   INSERT: { rotulo: 'Inclusão', classe: 'bg-emerald-100 text-emerald-800' },
