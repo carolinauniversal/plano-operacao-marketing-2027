@@ -95,6 +95,14 @@
         </p>
       </div>
 
+      <!-- Formulário público de Trade Marketing (trade-formulario.js): não exige login -->
+      <div class="mt-4 p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-center">
+        <p class="text-[11px] text-neutral-600 font-medium mb-2">Gerentes e coordenadores regionais: peçam uma ação de Trade Marketing para o seu cliente, sem precisar de login.</p>
+        <button type="button" onclick="tfAbrirPublico()" class="w-full py-2.5 bg-black hover:bg-neutral-800 text-white rounded-lg text-xs font-black uppercase tracking-wider transition shadow-md">
+          🎯 Solicitar ação de Trade Marketing
+        </button>
+      </div>
+
     </div>
   </div>
 
@@ -141,6 +149,7 @@
           <button onclick="navegarGestor('compras')" id="btnGestorCompras" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">💳 Compras & Fluxo de Caixa</button>
           <button onclick="navegarGestor('pilares')" id="btnGestorPil" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Definição Orçamentária</button>
           <button onclick="navegarGestor('kanban_geral')" id="btnGestorKanban" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Kanban</button>
+          <button onclick="navegarGestor('campanhas')" id="btnGestorCampanhas" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">🎯 Campanhas Trade<span id="badgeCampanhas" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black"></span></button>
           <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">Meu desempenho</button>
           <button onclick="navegarGestor('aovivo')" id="btnGestorAoVivo" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">⚡ Ao vivo</button>
           <button onclick="navegarGestor('relatorios')" id="btnGestorRelatorios" data-aba class="hidden px-3 py-1.5 rounded hover:bg-neutral-800 text-neutral-400 whitespace-nowrap">📊 Relatórios</button>
@@ -480,6 +489,8 @@
         <section id="gestor-secao-relatorios" class="hidden space-y-6"></section>
         <!-- SUB-SEÇÃO: COMPRAS E FLUXO DE CAIXA (GESTÃO EDITA, DIRETORIA VISUALIZA) — compras.js -->
         <section id="gestor-secao-compras" class="hidden space-y-6"></section>
+        <!-- Campanhas de Trade Marketing (campanhas.js) -->
+        <section id="gestor-secao-campanhas" class="hidden space-y-4"></section>
         <section id="gestor-secao-aovivo" class="hidden space-y-4"></section>
 
       </div>
@@ -948,6 +959,8 @@
       if (typeof arqCarregar === 'function') await arqCarregar();
       // Compras e parcelas (gestão e diretoria) — compras.js
       if (typeof cmpCarregar === 'function') await cmpCarregar();
+      // Campanhas de Trade Marketing — campanhas.js
+      if (typeof cpCarregar === 'function') await cpCarregar();
 
       usuarios = linhasUsuarios.map(u => ({
         ...u,
@@ -1033,6 +1046,7 @@
         slaCumprido: t.sla_cumprido,
         status: t.status,
         tarefaPaiId: t.tarefa_pai_id || null, // subatividade: id da atividade principal (subatividades.js)
+        campanhaId: t.campanha_id || null,    // atividade de execução de uma campanha de Trade (campanhas.js)
         criadoPor: t.criado_por || null
       }));
     }
@@ -1214,7 +1228,7 @@
     const ABAS_MENU = {
       dashboard: 'btnColabDash', budget: 'btnGestorBudget', compras: 'btnGestorCompras', pilares: 'btnGestorPil',
       kanban_geral: 'btnGestorKanban', meu_desempenho: 'btnColabAoVivo', aovivo: 'btnGestorAoVivo',
-      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin'
+      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas'
     };
     function abaPermitida(aba) {
       switch (aba) {
@@ -1226,6 +1240,7 @@
         case 'pilares': return pode('projetos.ver');
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
+        case 'campanhas': return pode('campanhas.ver');
         case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver')
           || [...permissoes].some(c => c.startsWith('cad_') && c.endsWith('.ver')) || ehAdministrador;
         default: return false;
@@ -1249,7 +1264,7 @@
       const btnProjeto = document.getElementById('btnGestorCriarProjeto');
       if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
 
-      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
+      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'campanhas', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
       if (inicial) navegarGestor(inicial);
       else {
         document.getElementById('container-colaborador').classList.add('hidden');
@@ -1262,7 +1277,8 @@
     // Esconde todas as telas e desmarca os botões do menu
     function resetarTelas() {
       ['colab-tela-dashboard', 'colab-tela-kanban', 'colab-tela-aovivo', 'container-colaborador', 'container-gestao-diretoria',
-        'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras']
+        'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras',
+        'gestor-secao-campanhas']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
       document.querySelectorAll('#nav-principal button[data-aba]').forEach(b => {
         b.classList.remove('bg-red-600', 'text-white');
@@ -1330,6 +1346,9 @@
       } else if (aba === 'relatorios') {
         mostrar('gestor-secao-relatorios');
         relAbrir(); // relatorios.js
+      } else if (aba === 'campanhas') {
+        mostrar('gestor-secao-campanhas');
+        cpAbrir(); // campanhas.js
       }
     }
     // Término esperado: data e hora previstas ou, nas atividades antigas, o fim do dia do prazo
@@ -1565,6 +1584,7 @@
           </div>
           <h4 class="font-bold text-xs text-neutral-900 mb-1 leading-snug"><button onclick="abrirDetalheTarefa('${t.id}')" class="text-left hover:text-red-600 hover:underline">${escaparHtml(t.titulo)}</button></h4>
           ${htmlVinculoJob(t)}
+          ${typeof cpChipTarefa === 'function' ? cpChipTarefa(t) : ''}
           ${t.descricao ? `<p class="text-[11px] text-neutral-500 mb-1 line-clamp-2">${escaparHtml(t.descricao)}</p>` : ''}
           <p class="text-[11px] text-red-600 font-semibold mb-2">Pilar: ${pi ? escaparHtml(pi.nome) : 'Geral'}</p>
 
@@ -1832,6 +1852,7 @@
       if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
       if (pode('projetos.ver')) renderizarEstruturaPilares();
       if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
+      if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
     }
 
     function renderizarPainelOrcamento() {
@@ -2664,6 +2685,7 @@
 
       const item = (rotulo, valor) => `<div class="p-2 rounded bg-neutral-50 border border-neutral-200"><p class="text-[10px] uppercase font-bold text-neutral-500">${rotulo}</p><div class="font-bold text-neutral-900 mt-0.5">${valor}</div></div>`;
       document.getElementById('detalheResumo').innerHTML = [
+        ...(t.campanhaId && typeof cpChipTarefa === 'function' ? [item('Campanha de Trade', cpChipTarefa(t))] : []),
         item('Responsável', escaparHtml(nomeUsuario(t.colaboradorId))),
         item('Status', badgeStatus(t.status)),
         item('Prioridade', escaparHtml(t.prioridade || 'Média')),
@@ -3215,5 +3237,7 @@
   <script src="tempo-real.js"></script>
   <script src="editar-atividade.js"></script>
   <script src="admin.js"></script>
+  <script src="trade-formulario.js"></script>
+  <script src="campanhas.js"></script>
 </body>
 </html>
