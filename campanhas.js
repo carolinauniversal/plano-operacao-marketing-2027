@@ -104,6 +104,57 @@ function cpModelos(c) {
   return [...new Set(tipos.map(n => { const it = itens.find(x => x.nome === n); return (it && it.config && it.config.modelo) || 'outros'; }))];
 }
 
+// ---------- SLAs (fotografia gravada na campanha: campanhas.slas) ----------
+function cpConclusaoMarco(c, marco) {
+  if (marco === 'triagem') return c.origem === 'interna' ? c.criado_em : (c.analisado_em || c.decidido_em);
+  if (marco === 'decisao') return c.decidido_em;
+  if (marco === 'execucao') return c.execucao_concluida_em;
+  if (marco === 'encerramento') return c.encerrada_em;
+  return null;
+}
+// Situação de um prazo: cumprido, cumprido com atraso, atrasado, no prazo, informativo ou não se aplica
+function cpSituacaoSla(c, s) {
+  if (!s.marco) return { id: 'info', rotulo: s.responsavel === 'solicitante' ? 'Do solicitante' : 'Informativo', cor: 'bg-neutral-100 text-neutral-600' };
+  const feito = cpConclusaoMarco(c, s.marco);
+  if (feito) {
+    const dia = dataLocalISO(new Date(feito));
+    return !s.prazo || dia <= s.prazo
+      ? { id: 'cumprido', rotulo: `Cumprido em ${formatarData(dia)}`, cor: 'bg-emerald-100 text-emerald-800' }
+      : { id: 'atraso', rotulo: `Cumprido com atraso (${formatarData(dia)})`, cor: 'bg-amber-100 text-amber-800' };
+  }
+  if (['Reprovada', 'Cancelada', 'Encerrada'].includes(c.status)) return { id: 'na', rotulo: 'Não se aplica', cor: 'bg-neutral-100 text-neutral-500' };
+  if (!s.prazo) return { id: 'na', rotulo: '—', cor: 'bg-neutral-100 text-neutral-500' };
+  const hoje = cpHoje();
+  if (hoje > s.prazo) return { id: 'vencido', rotulo: 'Atrasado', cor: 'bg-red-600 text-white' };
+  const faltam = Math.round((Date.parse(`${s.prazo}T12:00:00`) - Date.parse(`${hoje}T12:00:00`)) / 86400000);
+  return { id: 'prazo', rotulo: faltam === 0 ? 'No prazo · vence hoje' : `No prazo · faltam ${faltam} dia(s)`, cor: 'bg-sky-100 text-sky-800' };
+}
+const cpSlas = c => Array.isArray(c.slas) ? c.slas : [];
+const cpSlaVencido = c => cpSlas(c).some(s => cpSituacaoSla(c, s).id === 'vencido');
+
+function cpHtmlSlasCampanha(c) {
+  const slas = cpSlas(c);
+  if (!slas.length) return '';
+  return `<section class="border border-neutral-200 rounded-lg">
+    <div class="px-3 py-2 bg-neutral-50 rounded-t-lg">
+      <h4 class="text-xs font-black text-neutral-900">⏱ SLAs do pedido</h4>
+      <p class="text-[10px] text-neutral-500">Prazos informados ao solicitante no envio, conforme o tipo de ação e as datas (Admin → SLAs de campanhas).</p>
+    </div>
+    <table class="w-full text-[11px]"><tbody>
+      ${slas.map(s => {
+        const sit = cpSituacaoSla(c, s);
+        return `<tr class="border-t border-neutral-100 align-top">
+          <td class="p-2"><span class="font-bold text-neutral-900">${escaparHtml(s.etapa)}</span>
+            <span class="ml-1 text-[9px] font-black px-1 rounded ${s.responsavel === 'solicitante' ? 'bg-amber-100 text-amber-800' : 'bg-neutral-200 text-neutral-700'}">${s.responsavel === 'solicitante' ? 'SOLICITANTE' : 'MARKETING'}</span></td>
+          <td class="p-2 text-neutral-600 whitespace-nowrap">${escaparHtml(tfTextoDias(s.dias, s.contagem))} ${escaparHtml(TF_REFERENCIA_SLA[s.referencia] || '')}</td>
+          <td class="p-2 font-bold whitespace-nowrap tabular-nums">${s.prazo ? `até ${formatarData(s.prazo)}` : '—'}</td>
+          <td class="p-2 text-right"><span class="text-[10px] font-black px-1.5 py-0.5 rounded whitespace-nowrap ${sit.cor}">${escaparHtml(sit.rotulo)}</span></td>
+        </tr>`;
+      }).join('')}
+    </tbody></table>
+  </section>`;
+}
+
 // ---------- Aba ----------
 function cpAbrir() {
   const sec = document.getElementById('gestor-secao-campanhas');
@@ -182,6 +233,11 @@ function cpRenderIndicadores() {
   const tempos = decididas.map(c => (Date.parse(c.decidido_em) - Date.parse(c.criado_em)) / 86400000).filter(n => n >= 0);
   const tempoMedio = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : null;
   const paradas = base.filter(c => CP_ANTES_DECISAO.includes(c.status) && (Date.now() - Date.parse(c.criado_em)) / 86400000 > 5).length;
+  // SLAs: prazos com marco já concluídos (no prazo ou com atraso) e vencidos agora
+  const situacoes = base.flatMap(c => cpSlas(c).filter(s => s.marco).map(s => cpSituacaoSla(c, s).id));
+  const concluidos = situacoes.filter(x => x === 'cumprido' || x === 'atraso').length;
+  const pctSla = concluidos ? Math.round(situacoes.filter(x => x === 'cumprido').length / concluidos * 100) : null;
+  const slaVencidos = situacoes.filter(x => x === 'vencido').length;
   const emAfericao = base.filter(c => c.status === 'Em aferição');
   const vencidas = emAfericao.filter(cpAfericaoVencida).length;
   const formulario = base.filter(c => c.origem === 'formulario').length;
@@ -199,7 +255,8 @@ function cpRenderIndicadores() {
     ${card('Comprometido em andamento', formatarMoeda(soma(emAndamento, 'valor_aprovado')), `${emAndamento.length} campanhas aprovadas ainda abertas`)}
     ${card('ROI médio', roiMedio === null ? '—' : `${roiMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, `${comRoi.length} de ${encerradas.length} encerradas com ROI calculado`)}
     ${card('Tempo médio até a decisão', tempoMedio === null ? '—' : `${tempoMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias`,
-      paradas ? `<span class="text-red-700 font-bold">${paradas} aguardando decisão há mais de 5 dias</span>` : 'Nenhuma parada há mais de 5 dias', paradas ? 'border-red-300' : '')}
+      `SLAs cumpridos no prazo: ${pctSla === null ? '—' : pctSla + '%'}${slaVencidos ? ` · <span class="text-red-700 font-bold">${slaVencidos} vencido(s) agora</span>` : ''}${paradas ? ` · <span class="text-red-700 font-bold">${paradas} aguardando decisão há mais de 5 dias</span>` : ''}`,
+      paradas || slaVencidos ? 'border-red-300' : '')}
     ${card('Fora do prazo mínimo', base.filter(c => c.fora_do_prazo).length, 'Pedidas com antecedência menor que a do tipo de ação')}
     ${card('Sem prestação de resultados', vencidas, `${emAfericao.length} em aferição${vencidas ? ' · prazo de aferição vencido' : ''}`, vencidas ? 'border-red-300' : '')}
   </div>`;
@@ -271,7 +328,8 @@ function cpRenderLista() {
       const flags = [
         c.origem === 'formulario' ? '<span title="Recebida pelo formulário" class="text-[9px] font-black px-1 rounded bg-sky-50 text-sky-700 border border-sky-200">FORMULÁRIO</span>' : '<span class="text-[9px] font-black px-1 rounded bg-neutral-100 text-neutral-600 border border-neutral-200">INTERNA</span>',
         c.fora_do_prazo ? '<span class="text-[9px] font-black px-1 rounded bg-red-50 text-red-700 border border-red-200">FORA DO PRAZO</span>' : '',
-        cpAfericaoVencida(c) ? '<span class="text-[9px] font-black px-1 rounded bg-red-600 text-white">RESULTADOS ATRASADOS</span>' : ''
+        cpAfericaoVencida(c) ? '<span class="text-[9px] font-black px-1 rounded bg-red-600 text-white">RESULTADOS ATRASADOS</span>' : '',
+        cpSlaVencido(c) ? '<span class="text-[9px] font-black px-1 rounded bg-red-600 text-white">SLA VENCIDO</span>' : ''
       ].join(' ');
       return `<tr class="border-b border-neutral-100 hover:bg-neutral-50 align-top">
         <td class="p-2 font-mono font-bold whitespace-nowrap">${escaparHtml(c.codigo)}</td>
@@ -439,6 +497,8 @@ function cpRenderDetalhe() {
         ${item('Solicitante', `${escaparHtml(c.solicitante_nome || '—')}${c.solicitante_email ? `<br><a href="mailto:${escaparHtml(c.solicitante_email)}" class="text-[11px] font-semibold text-red-700 underline break-all">${escaparHtml(c.solicitante_email)}</a>` : ''}`)}
         ${item('Responsável no Marketing', nome(c.responsavel_id))}
       </div>
+
+      ${cpHtmlSlasCampanha(c)}
 
       ${CP_APROVADAS.includes(c.status) || ativ.length ? `
       <section class="border border-neutral-200 rounded-lg">
