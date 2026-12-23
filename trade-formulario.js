@@ -212,7 +212,8 @@ const TF_SECOES = [
     { n: 'desloc_tecnica', r: 'Requer deslocamento da equipe técnica?', t: 'simnao', req: 'pub' },
     { n: 'obs_logistica', r: 'Observações de logística', t: 'area' }
   ] },
-  { id: 'documentacao', titulo: 'Documentação e termo', resumo: 'Anexos e ciência', campos: [
+  { id: 'documentacao', titulo: 'Documentação, prazos e termo', resumo: 'Anexos, SLAs e ciência', campos: [
+    { n: '_slas', r: '', t: 'slas' },
     { n: '_nota_links', r: 'Anexe os arquivos por link (Google Drive, OneDrive, SharePoint, WeTransfer...). Verifique se o link está liberado para o Marketing.', t: 'nota' },
     { n: 'fotos_link', r: 'Fotos do local ou do PDV', t: 'link', se: v => tfTem(v, 'pdv') || tfTem(v, 'evento') },
     { n: 'proposta_cliente_link', r: 'Proposta do cliente', t: 'link' },
@@ -225,7 +226,67 @@ const TF_SECOES = [
   ] }
 ];
 const TF_CAMPOS = TF_SECOES.flatMap(s => s.campos);
-const TF_ENTRADAS = TF_CAMPOS.filter(c => !['nota', 'aviso', 'titulo'].includes(c.t));
+const TF_ENTRADAS = TF_CAMPOS.filter(c => !['nota', 'aviso', 'titulo', 'slas'].includes(c.t));
+
+// ---------- SLAs do pedido (Admin → SLAs de campanhas) ----------
+const TF_REFERENCIA_SLA = { envio: 'após o envio da solicitação', antes_inicio: 'antes do início da ação', apos_fim: 'após o encerramento da ação' };
+
+function tfTextoDias(dias, contagem) {
+  const n = Number(dias);
+  return contagem === 'corridos' ? `${n} ${n === 1 ? 'dia corrido' : 'dias corridos'}` : `${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`;
+}
+
+// Lista de prazos: p = { slas: [...], antecedencia_minima, antecedencia_dias_uteis }
+function tfHtmlSlas(p, { titulo = 'Prazos (SLAs) do seu pedido', compacto = false } = {}) {
+  const slas = (p && Array.isArray(p.slas)) ? p.slas : [];
+  if (!slas.length && !(p && p.antecedencia_minima != null)) return '';
+  const linha = (rotulo, quem, regra, direita, descricao) => `
+    <li class="py-2 flex flex-wrap items-start gap-x-3 gap-y-0.5">
+      <div class="flex-1 min-w-[12rem]">
+        <p class="font-bold text-neutral-900">${escaparHtml(rotulo)}
+          <span class="ml-1 text-[9px] font-black px-1.5 py-0.5 rounded ${quem === 'solicitante' ? 'bg-amber-100 text-amber-800' : 'bg-neutral-200 text-neutral-700'}">${quem === 'solicitante' ? 'SUA PARTE' : 'MARKETING'}</span></p>
+        ${descricao && !compacto ? `<p class="text-[10px] text-neutral-500">${escaparHtml(descricao)}</p>` : ''}
+      </div>
+      <div class="text-right">
+        <p class="text-[11px] text-neutral-700">${escaparHtml(regra)}</p>
+        <p class="font-black text-neutral-900 tabular-nums">${direita}</p>
+      </div>
+    </li>`;
+  const ate = prazo => prazo ? `até ${escaparHtml(formatarData(prazo))}` : '<span class="text-[10px] font-semibold text-neutral-400">informe as datas da ação</span>';
+  let antecedencia = '';
+  if (p && p.antecedencia_minima != null) {
+    const tem = p.antecedencia_dias_uteis;
+    const curto = tem != null && tem < p.antecedencia_minima;
+    antecedencia = linha('Antecedência mínima para o início', 'solicitante', `${p.antecedencia_minima} dias úteis antes do início`,
+      tem == null ? ate(null) : `<span class="${curto ? 'text-red-700' : 'text-emerald-700'}">${curto ? 'fora do prazo' : 'dentro do prazo'}</span>`,
+      tem == null ? '' : `Seu pedido tem ${tem} dias úteis de antecedência${curto ? ' — abaixo do mínimo: será analisado como fora do prazo.' : '.'}`);
+  }
+  return `<div class="rounded-lg border border-neutral-300 bg-white">
+    <div class="px-3 py-2 bg-neutral-900 text-white rounded-t-lg">
+      <p class="text-xs font-black">⏱ ${escaparHtml(titulo)}</p>
+      <p class="text-[10px] text-neutral-300">Conforme o tipo de ação escolhido e as datas informadas. Dias úteis: segunda a sexta.</p>
+    </div>
+    <ul class="px-3 divide-y divide-neutral-100 text-xs">
+      ${antecedencia}
+      ${slas.map(s => linha(s.etapa, s.responsavel, `${tfTextoDias(s.dias, s.contagem)} ${TF_REFERENCIA_SLA[s.referencia] || ''}`, ate(s.prazo), s.descricao)).join('')}
+    </ul>
+  </div>`;
+}
+
+async function tfBuscarSlas(dados) {
+  const { data, error } = await clienteSupabase.rpc('trade_slas_previa', { p_dados: dados });
+  if (error) { console.warn('SLAs:', error.message); return null; }
+  return data;
+}
+
+async function tfAtualizarSlas() {
+  const alvo = document.getElementById('tfSlas');
+  if (!alvo) return;
+  const v = tfValores(true);
+  if (!v.tipo_acao) { alvo.innerHTML = ''; return; }
+  const p = await tfBuscarSlas({ tipo_acao: v.tipo_acao, tipos_complementares: v.tipos_complementares || [], data_inicio: v.data_inicio || '', data_fim: v.data_fim || '' });
+  alvo.innerHTML = p ? tfHtmlSlas(p) : '';
+}
 
 function tfObrigatorio(c, v) {
   if (!c.req) return false;
@@ -261,6 +322,8 @@ function tfHtmlCampo(c) {
       return `<div data-campo="${c.n}" class="sm:col-span-2 pt-2 border-t border-neutral-200"><h4 class="text-xs font-black uppercase tracking-wider text-red-700">${escaparHtml(c.r)}</h4></div>`;
     case 'aviso':
       return `<div data-campo="${c.n}" id="tfAvisoPrazo" class="sm:col-span-2 hidden text-[11px] rounded-lg p-2.5 border"></div>`;
+    case 'slas':
+      return `<div data-campo="${c.n}" id="tfSlas" class="sm:col-span-2" aria-live="polite"></div>`;
     case 'area':
       return envolver(`<textarea id="${id}" name="${c.n}" rows="3" ${c.max ? `maxlength="${c.max}"` : 'maxlength="2000"'} ${ph} class="${tfCls}"></textarea>`);
     case 'email':
@@ -596,6 +659,7 @@ function tfMostrar(i) {
   document.querySelectorAll('#tfForm [data-passo]').forEach(s => s.classList.toggle('hidden', Number(s.dataset.passo) !== i));
   document.getElementById('tfForm').scrollTop = 0;
   tfRenderEtapas();
+  if (i === TF_SECOES.length - 1) tfAtualizarSlas();
 }
 
 function tfValidarPasso(i) {
@@ -674,7 +738,8 @@ async function tfEnviar(e) {
       const { data, error } = await clienteSupabase.rpc('trade_solicitar', { p_dados: dados });
       if (error) { notificar(mensagemErro(error), 'erro'); return; }
       try { localStorage.removeItem(TF_RASCUNHO); } catch (err) { /* sem armazenamento */ }
-      tfMostrarSucesso(data, dados);
+      const slas = await tfBuscarSlas(dados);
+      tfMostrarSucesso(data, dados, slas);
       return;
     }
     const { data, error } = await clienteSupabase.rpc('campanha_salvar', { p_campanha_id: tfCampanha ? tfCampanha.id : null, p_dados: dados });
@@ -687,7 +752,7 @@ async function tfEnviar(e) {
   });
 }
 
-function tfMostrarSucesso(codigo, dados) {
+function tfMostrarSucesso(codigo, dados, slas = null) {
   document.getElementById('tfEtapas').innerHTML = '';
   document.getElementById('tfRodape').innerHTML = `<span class="flex-1"></span>
     <button type="button" onclick="tfMontar()" class="px-4 py-2 rounded-lg text-xs font-black border border-neutral-300 hover:bg-neutral-100">Nova solicitação</button>
@@ -702,6 +767,8 @@ function tfMostrarSucesso(codigo, dados) {
         "${escaparHtml(dados.titulo || '')}" foi recebida e passa agora pela triagem e análise do Marketing
         (validação, matriz de priorização e decisão). O retorno será enviado para ${escaparHtml(dados.solicitante_email || 'o seu e-mail')}.
       </p>
+      ${slas ? `<div class="text-left max-w-xl mx-auto pt-2">${tfHtmlSlas(slas, { titulo: `Prazos (SLAs) do pedido ${codigo || ''}` })}
+        <p class="text-[10px] text-neutral-500 mt-1">Anote ou faça uma captura desta tela: os itens "SUA PARTE" dependem de você para a ação acontecer no prazo.</p></div>` : ''}
     </div>`;
 }
 
@@ -732,7 +799,7 @@ function tfHtmlResumo(c) {
   d.tipos_complementares = c.tipos_complementares || [];
   d.termo = d.termo_aceito === true;
   return TF_SECOES.map((s, i) => {
-    const linhas = s.campos.filter(f => !['nota', 'aviso', 'titulo'].includes(f.t))
+    const linhas = s.campos.filter(f => !['nota', 'aviso', 'titulo', 'slas'].includes(f.t))
       .map(f => ({ f, valor: tfFormatarValor(f, d[f.n]) })).filter(x => x.valor !== '');
     if (!linhas.length) return '';
     return `<details class="border border-neutral-200 rounded-lg" ${i < 2 ? 'open' : ''}>
