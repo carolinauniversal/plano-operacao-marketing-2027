@@ -122,7 +122,7 @@ function admSubAbasPermitidas() {
     { id: 'grupos', rotulo: '🛡 Grupos e permissões', ok: pode('grupos.ver') },
     { id: 'cadastros', rotulo: '🗂 Cadastros', ok: cad },
     { id: 'slas', rotulo: '⏱ SLAs de campanhas', ok: pode('slas_campanha.ver') },
-    { id: 'criacao', rotulo: '🎨 Pedidos de criação', ok: podeAlgum('pedidos_criacao.ver', 'criacao_destinos.ver', 'criacao_destinos.alterar') },
+    { id: 'criacao', rotulo: '🎨 Destino dos pedidos', ok: podeAlgum('criacao_destinos.ver', 'criacao_destinos.alterar') },
     { id: 'auditoria', rotulo: '📜 Log de auditoria', ok: pode('auditoria.ver') }
   ].filter(s => s.ok);
 }
@@ -1017,27 +1017,19 @@ async function admSlaDefinirTipo(etapaId, tipoId, valor) {
 
 // ---------- Pedidos de criação (Design e Produção Audiovisual) ----------
 // Link do formulário público, destino das atividades (por tipo de solicitação, com um padrão para a triagem)
-// e a lista dos pedidos recebidos com a atividade gerada.
-let admCri = { destinos: [], pedidos: [], carregado: false, carregando: false };
+// O acompanhamento dos pedidos fica na aba "Pedidos de Arte e Vídeo" (pedidos-criacao.js).
+let admCri = { destinos: [], carregado: false, carregando: false };
 
 async function admCriCarregar() {
   if (admCri.carregando) return;
   admCri.carregando = true;
-  const verDestinos = podeAlgum('criacao_destinos.ver', 'criacao_destinos.alterar');
-  const [d, p] = await Promise.all([
-    verDestinos ? clienteSupabase.from('criacao_destinos').select('*') : Promise.resolve({ data: [] }),
-    pode('pedidos_criacao.ver')
-      ? clienteSupabase.from('pedidos_criacao').select('id,codigo,origem,titulo,tipo_solicitacao,marca,solicitante_nome,solicitante_departamento,solicitante_email,data_uso,data_limite,tarefa_id,criado_em')
-          .order('criado_em', { ascending: false }).limit(200)
-      : Promise.resolve({ data: [] })
-  ]);
+  const d = await clienteSupabase.from('criacao_destinos').select('*');
   admCri.carregando = false;
-  if (d.error || p.error) {
-    notificar(`Não foi possível carregar os pedidos de criação: ${mensagemErro(d.error || p.error)}`, 'erro');
+  if (d.error) {
+    notificar(`Não foi possível carregar os destinos dos pedidos: ${mensagemErro(d.error)}`, 'erro');
     return;
   }
   admCri.destinos = d.data || [];
-  admCri.pedidos = p.data || [];
   admCri.carregado = true;
   admRenderizar();
 }
@@ -1055,7 +1047,7 @@ async function admCriCopiarLink() {
 
 function admRenderCriacao(alvo) {
   if (!admCri.carregado) {
-    alvo.innerHTML = '<div class="glass-card p-5 rounded-xl border border-neutral-200 text-xs text-neutral-500">Carregando pedidos de criação...</div>';
+    alvo.innerHTML = '<div class="glass-card p-5 rounded-xl border border-neutral-200 text-xs text-neutral-500">Carregando os destinos dos pedidos...</div>';
     admCriCarregar();
     return;
   }
@@ -1097,26 +1089,6 @@ function admRenderCriacao(alvo) {
     </tr>`;
   };
 
-  const tarefaDe = id => (typeof tarefas !== 'undefined' ? tarefas : []).find(t => t.id === id);
-  const htmlPedido = p => {
-    const t = p.tarefa_id ? tarefaDe(p.tarefa_id) : null;
-    const resp = t ? (nomesEquipe.get(t.colaboradorId) || (usuarios.find(u => u.id === t.colaboradorId) || {}).nome || '') : '';
-    const atividade = p.tarefa_id
-      ? (t ? `<button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="text-left hover:underline"><span class="font-bold">${escaparHtml(rotuloStatus(t.status))}</span><br><span class="text-[10px] text-neutral-500">${escaparHtml(resp)}</span></button>`
-           : '<span class="text-[10px] text-neutral-500">Atividade criada</span>')
-      : `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">SEM ATIVIDADE</span>
-         ${pode('pedidos_criacao.alterar') ? `<br>${admBtn('Gerar atividade', `admCriGerarAtividade('${p.id}')`, 'mt-1 bg-red-600 hover:bg-red-700 text-white')}` : ''}`;
-    return `<tr class="align-top">
-      <td class="p-2 whitespace-nowrap"><button type="button" onclick="cfAbrirEscopo('${escaparHtml(p.codigo)}')" class="font-black text-red-700 hover:underline">${escaparHtml(p.codigo)}</button>
-        <br><span class="text-[10px] text-neutral-500">${escaparHtml(new Date(p.criado_em).toLocaleDateString('pt-BR'))}${p.origem === 'interno' ? ' · interno' : ''}</span></td>
-      <td class="p-2"><p class="font-bold text-neutral-900">${escaparHtml(p.titulo)}</p><p class="text-[10px] text-neutral-500">${escaparHtml(p.tipo_solicitacao)} · ${escaparHtml(p.marca)}</p></td>
-      <td class="p-2">${escaparHtml(p.solicitante_nome)}<br><span class="text-[10px] text-neutral-500">${escaparHtml(p.solicitante_departamento)}</span></td>
-      <td class="p-2 whitespace-nowrap">${escaparHtml(formatarData(p.data_uso))}${p.data_limite ? `<br><span class="text-[10px] text-neutral-500">arquivo até ${escaparHtml(formatarData(p.data_limite))}</span>` : ''}</td>
-      <td class="p-2">${atividade}</td>
-    </tr>`;
-  };
-  const semAtividade = admCri.pedidos.filter(p => !p.tarefa_id).length;
-
   alvo.innerHTML = `
     <div class="glass-card p-5 rounded-xl border border-neutral-200 space-y-2">
       <div class="flex flex-wrap justify-between items-start gap-3">
@@ -1146,16 +1118,9 @@ function admRenderCriacao(alvo) {
         Faltando informação, pause com o motivo "Aguardando informações do solicitante" e registre a pendência.</p>
     </div>` : ''}
 
-    ${pode('pedidos_criacao.ver') ? `<div class="glass-card p-5 rounded-xl border border-neutral-200">
-      <div class="flex flex-wrap justify-between items-end gap-2 mb-3">
-        <div><h3 class="text-sm font-black text-neutral-900">Pedidos recebidos</h3>
-          <p class="text-[11px] text-neutral-500">${admCri.pedidos.length} pedido(s)${semAtividade ? ` · <strong class="text-amber-700">${semAtividade} sem atividade</strong>` : ''}. Clique no código para ver o escopo.</p></div>
-        ${admBtn('↻ Atualizar', 'admCri.carregado = false; admRenderizar()')}
-      </div>
-      <div class="overflow-x-auto"><table class="w-full text-xs">
-        <thead class="text-[10px] uppercase text-neutral-500 text-left"><tr><th class="p-2">Código</th><th class="p-2">Pedido</th><th class="p-2">Solicitante</th><th class="p-2">Uso</th><th class="p-2">Atividade</th></tr></thead>
-        <tbody class="divide-y divide-neutral-100">${admCri.pedidos.map(htmlPedido).join('') || '<tr><td colspan="5" class="p-4 text-center text-neutral-400">Nenhum pedido recebido ainda.</td></tr>'}</tbody>
-      </table></div>
+    ${pode('pedidos_criacao.ver') ? `<div class="glass-card p-4 rounded-xl border border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-xs text-neutral-600">Os pedidos recebidos, a situação de cada um e os indicadores ficam na aba <strong>Pedidos de Arte e Vídeo</strong>.</p>
+      ${admBtn('Ver os pedidos →', "navegarGestor('pedidos')")}
     </div>` : ''}`;
 }
 
@@ -1197,14 +1162,6 @@ async function admCriRemoverDestino(id) {
   notificar('Destino removido.');
   admCri.carregado = false;
   admRenderizar();
-}
-
-async function admCriGerarAtividade(pedidoId) {
-  const { error } = await clienteSupabase.rpc('criacao_gerar_atividade', { p_pedido: pedidoId });
-  if (error) { notificar(`Não foi possível gerar a atividade: ${mensagemErro(error)}`, 'erro'); return; }
-  notificar('Atividade gerada com o escopo anexado.');
-  admCri.carregado = false;
-  await recarregarDados();
 }
 
 // ---------- 4. Log de auditoria ----------
