@@ -1,4 +1,4 @@
-// ===== LAYOUT: menu lateral à direita e transições entre as telas =====
+// ===== LAYOUT: menu lateral à esquerda e transições entre as telas =====
 // O menu recolhe para ficar só com os ícones (escolha guardada no aparelho).
 // No celular vira uma gaveta. Ao trocar de tela, o conteúdo entra deslizando como no iOS.
 // Usa as globais de index.html: ABAS_MENU (navegarGestor chama lyTransicao).
