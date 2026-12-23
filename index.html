@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122303">
+  <link rel="stylesheet" href="layout.css?v=2026122401">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -85,6 +85,14 @@
         <p class="text-[11px] text-neutral-600 font-medium mb-2">Gerentes e coordenadores regionais: peçam uma ação de Trade Marketing para o seu cliente, sem precisar de login.</p>
         <button type="button" onclick="tfAbrirPublico()" class="w-full py-2.5 bg-black hover:bg-neutral-800 text-white rounded-lg text-xs font-black uppercase tracking-wider transition shadow-md">
           🎯 Solicitar ação de Trade Marketing
+        </button>
+      </div>
+
+      <!-- Formulário público de pedidos de arte e vídeo (criacao-formulario.js): não exige login -->
+      <div class="mt-3 p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-center">
+        <p class="text-[11px] text-neutral-600 font-medium mb-2">Todos os departamentos: peçam artes e vídeos ao time de Design e Produção Audiovisual, sem precisar de login.</p>
+        <button type="button" onclick="cfAbrir()" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-black uppercase tracking-wider transition shadow-md">
+          🎨 Pedir arte ou vídeo
         </button>
       </div>
 
@@ -1174,6 +1182,7 @@
       aplicarRegrasPerfil();
       notifAoEntrar();
       rtIniciar();
+      if (typeof cfAoEntrar === 'function') cfAoEntrar(); // escopo de pedido de criação aberto por link
     }
 
     async function executarLogin(e) {
@@ -1271,7 +1280,8 @@
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
         case 'campanhas': return pode('campanhas.ver');
-        case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver', 'slas_campanha.ver')
+        case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver', 'slas_campanha.ver',
+            'pedidos_criacao.ver', 'criacao_destinos.ver', 'criacao_destinos.alterar')
           || [...permissoes].some(c => c.startsWith('cad_') && c.endsWith('.ver')) || ehAdministrador;
         default: return false;
       }
@@ -3255,21 +3265,22 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122303"></script>
-  <script src="projetos-arquivos.js?v=2026122303"></script>
-  <script src="relatorios.js?v=2026122303"></script>
-  <script src="notificacoes.js?v=2026122303"></script>
-  <script src="transferencia-lote.js?v=2026122303"></script>
-  <script src="kanban-filtros.js?v=2026122303"></script>
-  <script src="subatividades.js?v=2026122303"></script>
-  <script src="arquivos-atividade.js?v=2026122303"></script>
-  <script src="painel-ao-vivo.js?v=2026122303"></script>
-  <script src="compras.js?v=2026122303"></script>
-  <script src="tempo-real.js?v=2026122303"></script>
-  <script src="editar-atividade.js?v=2026122303"></script>
-  <script src="admin.js?v=2026122303"></script>
-  <script src="trade-formulario.js?v=2026122303"></script>
-  <script src="campanhas.js?v=2026122303"></script>
-  <script src="layout.js?v=2026122303"></script>
+  <script src="kpis.js?v=2026122401"></script>
+  <script src="projetos-arquivos.js?v=2026122401"></script>
+  <script src="relatorios.js?v=2026122401"></script>
+  <script src="notificacoes.js?v=2026122401"></script>
+  <script src="transferencia-lote.js?v=2026122401"></script>
+  <script src="kanban-filtros.js?v=2026122401"></script>
+  <script src="subatividades.js?v=2026122401"></script>
+  <script src="arquivos-atividade.js?v=2026122401"></script>
+  <script src="painel-ao-vivo.js?v=2026122401"></script>
+  <script src="compras.js?v=2026122401"></script>
+  <script src="tempo-real.js?v=2026122401"></script>
+  <script src="editar-atividade.js?v=2026122401"></script>
+  <script src="admin.js?v=2026122401"></script>
+  <script src="trade-formulario.js?v=2026122401"></script>
+  <script src="campanhas.js?v=2026122401"></script>
+  <script src="criacao-formulario.js?v=2026122401"></script>
+  <script src="layout.js?v=2026122401"></script>
 </body>
 </html>
