@@ -20,8 +20,23 @@ const ADM_LISTAS = [
   { lista: 'prioridade', rotulo: 'Prioridades', ajuda: 'A ordem define a urgência (a primeira é a mais urgente). Renomear atualiza as atividades existentes.' },
   { lista: 'cargo', rotulo: 'Cargos', ajuda: 'Usados na solicitação de acesso e no cadastro dos usuários. Renomear atualiza os usuários.' },
   { lista: 'forma_pagamento', rotulo: 'Formas de pagamento', ajuda: 'Usadas nas compras. Renomear atualiza as compras e os gastos já lançados.' },
-  { lista: 'tipos_gasto', rotulo: 'Tipos de gasto', ajuda: 'Categorias das compras e dos gastos.' }
+  { lista: 'tipos_gasto', rotulo: 'Tipos de gasto', ajuda: 'Categorias das compras e dos gastos.' },
+  // Formulário de solicitação de Trade Marketing (trade-formulario.js)
+  { lista: 'trade_solicitante', secao: 'Trade Marketing', rotulo: 'Solicitantes', ajuda: 'Gerentes e coordenadores regionais que aparecem na lista "Nome do solicitante" do formulário público. Sem nenhum cadastrado, o formulário não pode ser enviado.' },
+  { lista: 'trade_regional', rotulo: 'Regionais de vendas', ajuda: 'Regionais do formulário e dos indicadores de campanhas. Sem nenhuma cadastrada, o formulário não pode ser enviado.' },
+  { lista: 'trade_tipo_acao', rotulo: 'Tipos de ação', ajuda: 'Categorias de ação. A antecedência mínima (dias úteis) define o aviso de prazo; o modelo define os campos de detalhamento e as atividades sugeridas no planejamento.' },
+  { lista: 'trade_perfil_cliente', rotulo: 'Perfis de cliente', ajuda: 'Perfil do cliente no formulário.' },
+  { lista: 'trade_objetivo', rotulo: 'Objetivos', ajuda: 'Objetivos da ação. Objetivos de faturamento, mix ou capacitação abrem os campos de resultado esperado correspondentes.' },
+  { lista: 'trade_publico', rotulo: 'Públicos-alvo', ajuda: 'Públicos que a ação pretende atingir.' },
+  { lista: 'trade_marca', rotulo: 'Marcas e categorias', ajuda: 'Marcas e categorias do formulário e do indicador de investimento por marca. Sem nenhuma cadastrada, o formulário mostra um campo de texto livre.' },
+  { lista: 'trade_contrapartida', rotulo: 'Contrapartidas', ajuda: 'Contrapartidas que o cliente pode oferecer.' }
 ];
+
+// Modelos de detalhamento do tipo de ação (mesmos nomes de trade-formulario.js)
+const ADM_MODELOS_TRADE = {
+  treinamento: 'Treinamento', brindes: 'Brindes', uniformes: 'Uniformes', incentivo: 'Incentivo e premiação',
+  pdv: 'PDV e comunicação visual', evento: 'Eventos e ativações', outros: 'Outros'
+};
 
 const ADM_CORES = {
   cinza: { rotulo: 'Cinza', classe: 'bg-neutral-200 text-neutral-700' },
@@ -497,7 +512,7 @@ function admRenderCadastros(alvo) {
   alvo.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
       <nav class="glass-card p-3 rounded-xl border border-neutral-200 space-y-1 h-max" aria-label="Listas de cadastro">
-        ${listas.map(l => `<button type="button" onclick="admCadLista='${l.lista}'; admRenderizar()"
+        ${listas.map(l => `${l.secao ? `<p class="px-3 pt-3 pb-1 text-[10px] font-black uppercase tracking-wider text-neutral-500 border-t border-neutral-200 mt-2">${escaparHtml(l.secao)}</p>` : ''}<button type="button" onclick="admCadLista='${l.lista}'; admRenderizar()"
           class="w-full text-left px-3 py-2 rounded text-xs font-bold flex justify-between gap-2 ${l.lista === admCadLista ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}">
           <span>${escaparHtml(l.rotulo)}</span><span class="opacity-60">${contagem(l.lista)}</span></button>`).join('')}
       </nav>
@@ -525,14 +540,21 @@ function admHtmlLista(meta) {
   const alterar = pode(`cad_${meta.lista}.alterar`);
   const excluir = pode(`cad_${meta.lista}.excluir`);
   const prio = meta.lista === 'prioridade';
+  const tipoTrade = meta.lista === 'trade_tipo_acao';
   const seletorCor = (nome, atual, extra = '') => `<select ${nome ? `name="${nome}" id="${nome}"` : ''} ${extra} aria-label="Cor" class="border border-neutral-300 rounded p-2 text-xs">
       ${Object.entries(ADM_CORES).map(([k, c]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${c.rotulo}</option>`).join('')}</select>`;
+  const seletorModelo = (id, atual, extra = '') => `<select ${id ? `id="${id}"` : ''} ${extra} aria-label="Modelo de detalhamento" class="border border-neutral-300 rounded p-2 text-xs">
+      ${Object.entries(ADM_MODELOS_TRADE).map(([k, r]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  const extrasNovo = prio ? `<div><label for="admCadNovaCor" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Cor</label>${seletorCor('admCadNovaCor', 'cinza')}</div>`
+    : tipoTrade ? `<div><label for="admCadNovoDias" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Antecedência (dias úteis)</label>
+        <input id="admCadNovoDias" type="number" min="0" max="365" step="1" value="30" class="border border-neutral-300 rounded p-2 text-xs w-24"></div>
+      <div><label for="admCadNovoModelo" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Modelo</label>${seletorModelo('admCadNovoModelo', 'outros')}</div>` : '';
   return `
     <div class="mb-3">
       <h3 class="text-sm font-black text-neutral-900">${escaparHtml(meta.rotulo)}</h3>
       <p class="text-[11px] text-neutral-500">${escaparHtml(meta.ajuda)} Itens desativados deixam de aparecer nos menus, mas continuam no histórico.</p>
     </div>
-    ${admHtmlFormNovo(meta, prio ? `<div><label for="admCadNovaCor" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Cor</label>${seletorCor('admCadNovaCor', 'cinza')}</div>` : '')}
+    ${admHtmlFormNovo(meta, extrasNovo)}
     <ul class="divide-y divide-neutral-100 border border-neutral-200 rounded-lg">
       ${itens.map((c, i) => `
         <li class="p-2.5 flex flex-wrap items-center gap-2 text-xs ${c.ativo ? '' : 'bg-neutral-50'}">
@@ -545,6 +567,12 @@ function admHtmlLista(meta) {
           </span>
           ${c.ativo ? '' : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600">INATIVO</span>'}
           ${prio && alterar ? seletorCor('', c.cor || 'cinza', `onchange="admCadSalvar('${c.id}', { cor: this.value })"`) : ''}
+          ${tipoTrade ? (alterar
+            ? `<label class="flex items-center gap-1 text-[10px] font-bold text-neutral-600">Antecedência
+                <input type="number" min="0" max="365" step="1" value="${Number((c.config || {}).dias ?? 30)}" aria-label="Antecedência mínima em dias úteis de ${escaparHtml(c.nome)}"
+                  onchange="admCadSalvarConfig('${c.id}', 'dias', this.value)" class="border border-neutral-300 rounded p-1.5 text-xs w-16"> dias úteis</label>
+               ${seletorModelo('', (c.config || {}).modelo || 'outros', `onchange="admCadSalvarConfig('${c.id}', 'modelo', this.value)"`)}`
+            : `<span class="text-[10px] text-neutral-500">${Number((c.config || {}).dias ?? 30)} dias úteis · ${escaparHtml(ADM_MODELOS_TRADE[(c.config || {}).modelo] || 'Outros')}</span>`) : ''}
           ${alterar ? admBtn('✎ Renomear', `admCadRenomear('${c.id}')`) : ''}
           ${alterar ? admBtn(c.ativo ? 'Desativar' : 'Ativar', `admCadSalvar('${c.id}', { ativo: ${!c.ativo} })`, c.ativo ? 'border border-amber-400 text-amber-700 hover:bg-amber-50' : 'border border-emerald-400 text-emerald-700 hover:bg-emerald-50') : ''}
           ${excluir ? admBtn('Excluir', `admCadExcluir('${c.id}')`, 'border border-red-300 text-red-700 hover:bg-red-50') : ''}
@@ -596,6 +624,9 @@ async function admCadAdicionar(e) {
       const ordem = Math.max(0, ...cadItens(lista).map(c => c.ordem || 0)) + 1;
       const registro = { lista, nome, ordem };
       if (lista === 'prioridade') registro.cor = document.getElementById('admCadNovaCor').value;
+      if (lista === 'trade_tipo_acao') {
+        registro.config = { dias: Number(document.getElementById('admCadNovoDias').value || 30), modelo: document.getElementById('admCadNovoModelo').value };
+      }
       ({ error } = await clienteSupabase.from('cadastro_opcoes').insert(registro));
     }
     if (error) { notificar(`Não foi possível adicionar: ${admErroCadastro(error)}`, 'erro'); return; }
@@ -617,6 +648,21 @@ async function admCadSalvar(id, campos) {
   if ('ativo' in campos) notificar(campos.ativo ? `"${c.nome}" ativado.` : `"${c.nome}" desativado.`);
   await admCadDepoisDeGravar(c.lista);
   return true;
+}
+
+// Antecedência mínima e modelo do tipo de ação (Trade Marketing)
+async function admCadSalvarConfig(id, chave, valor) {
+  const c = admCadastros.find(x => x.id === id);
+  if (!c) return;
+  const config = { dias: 30, modelo: 'outros', ...(c.config || {}) };
+  if (chave === 'dias') {
+    const dias = Math.round(Number(valor));
+    if (!Number.isFinite(dias) || dias < 0 || dias > 365) { notificar('A antecedência deve ficar entre 0 e 365 dias úteis.', 'erro'); admRenderizar(); return; }
+    config.dias = dias;
+  } else {
+    config.modelo = valor;
+  }
+  if (await admCadSalvar(id, { config })) notificar(`"${c.nome}" atualizado.`);
 }
 
 function admCadRenomear(id) {
@@ -711,7 +757,8 @@ const ADM_TABELAS = {
   tarefas: 'Atividades', tarefa_anotacoes: 'Anotações das atividades', tarefa_arquivos: 'Arquivos das atividades',
   projetos: 'Projetos', pilares_investimento: 'Pilares', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
   tipos_gasto: 'Tipos de gasto', projeto_kpis: 'KPIs', kpi_afericoes: 'Aferições de KPI', compras: 'Compras', compra_parcelas: 'Parcelas de compras',
-  usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros'
+  usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros',
+  campanhas: 'Campanhas de Trade'
 };
 const ADM_OPERACOES = {
   INSERT: { rotulo: 'Inclusão', classe: 'bg-emerald-100 text-emerald-800' },
