@@ -100,6 +100,9 @@
     <header class="app-topo sticky top-0 z-40 text-white">
       <div class="px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="btnMenuCelular" onclick="lyAlternarMenuCelular()" class="md:hidden topo-botao shrink-0" aria-label="Abrir menu" aria-controls="menu-lateral" aria-expanded="false">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
           <img src="universal_logo.png" alt="Universal Soluções Automotivas" class="h-12 w-auto -my-2 -ml-1 select-none shrink-0" draggable="false">
           <div class="border-l border-white/10 pl-3 min-w-0">
             <h1 class="text-sm font-bold text-white leading-tight truncate">Plano e Operação - Marketing 2027</h1>
@@ -118,19 +121,16 @@
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
             <span>Sair</span>
           </button>
-          <button type="button" id="btnMenuCelular" onclick="lyAlternarMenuCelular()" class="md:hidden topo-botao" aria-label="Abrir menu" aria-controls="menu-lateral" aria-expanded="false">
-            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          </button>
         </div>
       </div>
     </header>
 
-    <!-- MENU LATERAL À DIREITA (layout.js): recolhe para ficar só com os ícones -->
+    <!-- MENU LATERAL À ESQUERDA (layout.js): recolhe para ficar só com os ícones -->
     <aside id="menu-lateral" class="menu-lateral" aria-label="Menu principal">
       <div class="menu-topo">
         <span class="menu-rotulo menu-titulo">Navegação</span>
         <button type="button" id="btnRecolherMenu" onclick="lyAlternarRecolhido()" class="menu-recolher" aria-label="Recolher menu" title="Recolher menu">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17l5-5-5-5"/><path d="M6 17l5-5-5-5"/></svg>
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg>
         </button>
       </div>
 
