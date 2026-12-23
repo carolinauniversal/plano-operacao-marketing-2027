@@ -68,6 +68,14 @@ body.fundo-universal,
     --tw-ring-offset-color: transparent;
   }
   :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-white) { background-color: rgba(255, 255, 255, 0.06); }
+  /* Cabeçalhos fixos (sticky) das janelas e tabelas: fundo opaco, para o conteúdo não aparecer por trás ao rolar */
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma) .sticky:not(.app-topo) {
+    background-color: #2a080d !important;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  :is(.fixed.inset-0, .ly-fantasma) .sticky.top-0:not(thead) { box-shadow: 0 12px 20px -14px rgba(0, 0, 0, 0.9); }
+  :is(#app-conteudo, .fixed.inset-0, .ly-fantasma) thead.sticky { z-index: 2; }
   :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-neutral-50 { background-color: rgba(255, 255, 255, 0.04); }
   :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) .bg-neutral-100 { background-color: rgba(255, 255, 255, 0.075); }
   :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-neutral-200, .bg-neutral-200\/60) { background-color: rgba(255, 255, 255, 0.09); }
