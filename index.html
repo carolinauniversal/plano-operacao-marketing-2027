@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122404">
+  <link rel="stylesheet" href="layout.css?v=2026122405">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -185,6 +185,11 @@
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span>
           <span class="menu-rotulo">Campanhas Trade</span>
           <span id="badgeCampanhas" class="hidden menu-badge"></span>
+        </button>
+        <button onclick="navegarGestor('pedidos')" id="btnGestorPedidos" data-aba title="Pedidos de Arte e Vídeo" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="14.5" cy="7" r="1.1"/><circle cx="17" cy="11" r="1.1"/></svg></span>
+          <span class="menu-rotulo">Arte &amp; Vídeo</span>
+          <span id="badgePedidosCriacao" class="hidden menu-badge"></span>
         </button>
         <button onclick="navegarColaborador('aovivo')" id="btnColabAoVivo" data-aba title="Meu desempenho" class="hidden menu-item">
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
@@ -546,6 +551,8 @@
         <section id="gestor-secao-compras" class="hidden space-y-6"></section>
         <!-- Campanhas de Trade Marketing (campanhas.js) -->
         <section id="gestor-secao-campanhas" class="hidden space-y-4"></section>
+        <!-- Pedidos de Arte e Vídeo (pedidos-criacao.js) -->
+        <section id="gestor-secao-pedidos" class="hidden space-y-4"></section>
         <section id="gestor-secao-aovivo" class="hidden space-y-4"></section>
 
       </div>
@@ -1016,6 +1023,8 @@
       if (typeof cmpCarregar === 'function') await cmpCarregar();
       // Campanhas de Trade Marketing — campanhas.js
       if (typeof cpCarregar === 'function') await cpCarregar();
+      // Pedidos de Arte e Vídeo (formulário de criação) — pedidos-criacao.js
+      if (typeof pcrCarregar === 'function') await pcrCarregar();
 
       usuarios = linhasUsuarios.map(u => ({
         ...u,
@@ -1284,7 +1293,7 @@
     const ABAS_MENU = {
       dashboard: 'btnColabDash', budget: 'btnGestorBudget', compras: 'btnGestorCompras', pilares: 'btnGestorPil',
       kanban_geral: 'btnGestorKanban', meu_desempenho: 'btnColabAoVivo', aovivo: 'btnGestorAoVivo',
-      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas'
+      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas', pedidos: 'btnGestorPedidos'
     };
     function abaPermitida(aba) {
       switch (aba) {
@@ -1297,8 +1306,9 @@
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
         case 'campanhas': return pode('campanhas.ver');
+        case 'pedidos': return pode('pedidos_criacao.ver');
         case 'admin': return podeAlgum('usuarios.ver', 'grupos.ver', 'auditoria.ver', 'cad_tipos_gasto.ver', 'slas_campanha.ver',
-            'pedidos_criacao.ver', 'criacao_destinos.ver', 'criacao_destinos.alterar')
+            'criacao_destinos.ver', 'criacao_destinos.alterar')
           || [...permissoes].some(c => c.startsWith('cad_') && c.endsWith('.ver')) || ehAdministrador;
         default: return false;
       }
@@ -1321,7 +1331,7 @@
       const btnProjeto = document.getElementById('btnGestorCriarProjeto');
       if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
 
-      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'campanhas', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
+      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
       if (inicial) navegarGestor(inicial);
       else {
         document.getElementById('container-colaborador').classList.add('hidden');
@@ -1335,7 +1345,7 @@
     function resetarTelas() {
       ['colab-tela-dashboard', 'colab-tela-kanban', 'colab-tela-aovivo', 'container-colaborador', 'container-gestao-diretoria',
         'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras',
-        'gestor-secao-campanhas']
+        'gestor-secao-campanhas', 'gestor-secao-pedidos']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
       document.querySelectorAll('#nav-principal button[data-aba]').forEach(b => {
         b.classList.remove('bg-red-600', 'text-white');
@@ -1406,6 +1416,9 @@
       } else if (aba === 'campanhas') {
         mostrar('gestor-secao-campanhas');
         cpAbrir(); // campanhas.js
+      } else if (aba === 'pedidos') {
+        mostrar('gestor-secao-pedidos');
+        pcrAbrir(); // pedidos-criacao.js
       }
       if (typeof lyTransicao === 'function') lyTransicao(aba); // layout.js: transição entre as telas
     }
@@ -1910,6 +1923,7 @@
       if (pode('projetos.ver')) renderizarEstruturaPilares();
       if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
       if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
+      if (typeof pcrAoAtualizarDados === 'function') pcrAoAtualizarDados(); // pedidos-criacao.js (se estiver aberta)
     }
 
     function renderizarPainelOrcamento() {
@@ -3281,22 +3295,23 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122404"></script>
-  <script src="projetos-arquivos.js?v=2026122404"></script>
-  <script src="relatorios.js?v=2026122404"></script>
-  <script src="notificacoes.js?v=2026122404"></script>
-  <script src="transferencia-lote.js?v=2026122404"></script>
-  <script src="kanban-filtros.js?v=2026122404"></script>
-  <script src="subatividades.js?v=2026122404"></script>
-  <script src="arquivos-atividade.js?v=2026122404"></script>
-  <script src="painel-ao-vivo.js?v=2026122404"></script>
-  <script src="compras.js?v=2026122404"></script>
-  <script src="tempo-real.js?v=2026122404"></script>
-  <script src="editar-atividade.js?v=2026122404"></script>
-  <script src="admin.js?v=2026122404"></script>
-  <script src="trade-formulario.js?v=2026122404"></script>
-  <script src="campanhas.js?v=2026122404"></script>
-  <script src="criacao-formulario.js?v=2026122404"></script>
-  <script src="layout.js?v=2026122404"></script>
+  <script src="kpis.js?v=2026122405"></script>
+  <script src="projetos-arquivos.js?v=2026122405"></script>
+  <script src="relatorios.js?v=2026122405"></script>
+  <script src="notificacoes.js?v=2026122405"></script>
+  <script src="transferencia-lote.js?v=2026122405"></script>
+  <script src="kanban-filtros.js?v=2026122405"></script>
+  <script src="subatividades.js?v=2026122405"></script>
+  <script src="arquivos-atividade.js?v=2026122405"></script>
+  <script src="painel-ao-vivo.js?v=2026122405"></script>
+  <script src="compras.js?v=2026122405"></script>
+  <script src="tempo-real.js?v=2026122405"></script>
+  <script src="editar-atividade.js?v=2026122405"></script>
+  <script src="admin.js?v=2026122405"></script>
+  <script src="trade-formulario.js?v=2026122405"></script>
+  <script src="campanhas.js?v=2026122405"></script>
+  <script src="criacao-formulario.js?v=2026122405"></script>
+  <script src="pedidos-criacao.js?v=2026122405"></script>
+  <script src="layout.js?v=2026122405"></script>
 </body>
 </html>
