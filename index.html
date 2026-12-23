@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122406">
+  <link rel="stylesheet" href="layout.css?v=2026122407">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -203,7 +203,10 @@
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 16v-5M13 16V8M18 16v-9"/></svg></span>
           <span class="menu-rotulo">Relatórios</span>
         </button>
-        <button onclick="navegarGestor('admin')" id="btnGestorAdmin" data-aba title="Admin & Configuração" class="hidden menu-item">
+        <button onclick="tvAbrir(false)" id="btnModoTv" title="Modo TV: painel de atividades em tela cheia" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <span class="menu-rotulo">Modo TV</span>
+        </button>        <button onclick="navegarGestor('admin')" id="btnGestorAdmin" data-aba title="Admin & Configuração" class="hidden menu-item">
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
           <span class="menu-rotulo">Admin & Configuração</span>
           <span id="badgeSolicitacoes" class="hidden menu-badge"></span>
@@ -1194,6 +1197,13 @@
       ehAdministrador = !!perms.administrador;
       grupoLogado = perms.grupo || '';
       usuarioLogado = { ...perfil, grupoId: perms.grupo_id, grupoNome: grupoLogado, administrador: ehAdministrador };
+      // Grupo "Acesso Dashboard": só o painel da TV, em tela cheia e sem menus (tv.js)
+      if (typeof tvSomente === 'function' && tvSomente()) {
+        telaLogin.classList.add('hidden');
+        appPrincipal.classList.add('hidden');
+        tvAbrir(true);
+        return;
+      }
       try {
         await carregarDadosAplicacao();
       } catch (erro) {
@@ -1273,6 +1283,7 @@
     }
 
     async function executarLogout() {
+      if (typeof tvFechar === 'function') tvFechar(); // tv.js
       rtParar();
       pavLimpar(); // painel-ao-vivo.js
       await notifAoSair();
@@ -1330,6 +1341,7 @@
       document.getElementById('btnNovaAtividade').classList.toggle('hidden', !podeCriarAtividade());
       const btnProjeto = document.getElementById('btnGestorCriarProjeto');
       if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
+      document.getElementById('btnModoTv').classList.toggle('hidden', !pode('painel_tv.ver'));
 
       const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
       if (inicial) navegarGestor(inicial);
@@ -1339,6 +1351,7 @@
         notificar('Seu grupo ainda não tem acesso a nenhuma tela. Fale com a administração.', 'erro');
       }
       atualizarTodaAplicacao();
+      if (location.hash === '#tv' && pode('painel_tv.ver')) tvAbrir(false); // link direto para o modo TV
     }
 
     // Esconde todas as telas e desmarca os botões do menu
@@ -3295,23 +3308,24 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122406"></script>
-  <script src="projetos-arquivos.js?v=2026122406"></script>
-  <script src="relatorios.js?v=2026122406"></script>
-  <script src="notificacoes.js?v=2026122406"></script>
-  <script src="transferencia-lote.js?v=2026122406"></script>
-  <script src="kanban-filtros.js?v=2026122406"></script>
-  <script src="subatividades.js?v=2026122406"></script>
-  <script src="arquivos-atividade.js?v=2026122406"></script>
-  <script src="painel-ao-vivo.js?v=2026122406"></script>
-  <script src="compras.js?v=2026122406"></script>
-  <script src="tempo-real.js?v=2026122406"></script>
-  <script src="editar-atividade.js?v=2026122406"></script>
-  <script src="admin.js?v=2026122406"></script>
-  <script src="trade-formulario.js?v=2026122406"></script>
-  <script src="campanhas.js?v=2026122406"></script>
-  <script src="criacao-formulario.js?v=2026122406"></script>
-  <script src="pedidos-criacao.js?v=2026122406"></script>
-  <script src="layout.js?v=2026122406"></script>
+  <script src="kpis.js?v=2026122407"></script>
+  <script src="projetos-arquivos.js?v=2026122407"></script>
+  <script src="relatorios.js?v=2026122407"></script>
+  <script src="notificacoes.js?v=2026122407"></script>
+  <script src="transferencia-lote.js?v=2026122407"></script>
+  <script src="kanban-filtros.js?v=2026122407"></script>
+  <script src="subatividades.js?v=2026122407"></script>
+  <script src="arquivos-atividade.js?v=2026122407"></script>
+  <script src="painel-ao-vivo.js?v=2026122407"></script>
+  <script src="compras.js?v=2026122407"></script>
+  <script src="tempo-real.js?v=2026122407"></script>
+  <script src="editar-atividade.js?v=2026122407"></script>
+  <script src="admin.js?v=2026122407"></script>
+  <script src="trade-formulario.js?v=2026122407"></script>
+  <script src="campanhas.js?v=2026122407"></script>
+  <script src="criacao-formulario.js?v=2026122407"></script>
+  <script src="pedidos-criacao.js?v=2026122407"></script>
+  <script src="tv.js?v=2026122407"></script>
+  <script src="layout.js?v=2026122407"></script>
 </body>
 </html>
