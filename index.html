@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122402">
+  <link rel="stylesheet" href="layout.css?v=2026122403">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -308,8 +308,13 @@
           </div>
 
 <!-- Colunas Kanban -->
-          <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col">
+          <div id="kbDica" class="hidden items-center justify-end gap-2 -mb-2 text-[11px] font-bold text-neutral-600">
+            <span>Role para o lado para ver todas as colunas</span>
+            <button type="button" onclick="kbRolar(-1)" aria-label="Colunas anteriores" class="w-7 h-7 rounded-full border border-neutral-300 hover:bg-neutral-100">←</button>
+            <button type="button" onclick="kbRolar(1)" aria-label="Próximas colunas" class="w-7 h-7 rounded-full border border-neutral-300 hover:bg-neutral-100">→</button>
+          </div>
+          <div id="kbQuadro" class="grid grid-cols-1 gap-4 md:grid-cols-none md:grid-flow-col md:auto-cols-[minmax(16rem,1fr)] md:overflow-x-auto md:snap-x md:pb-3 custom-scrollbar">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">A Fazer</span>
                 <span id="kanban-c-afazer" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -317,7 +322,7 @@
               <div id="coluna-k-afazer" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Produção</span>
                 <span id="kanban-c-producao" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -325,7 +330,7 @@
               <div id="coluna-k-producao" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Pausa</span>
                 <span id="kanban-c-pausa" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -333,7 +338,7 @@
               <div id="coluna-k-pausa" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Em Aprovação</span>
                 <span id="kanban-c-aprovacao" class="text-xs bg-neutral-300 font-bold px-2 py-0.5 rounded text-neutral-800">0</span>
@@ -341,7 +346,7 @@
               <div id="coluna-k-aprovacao" class="space-y-3 min-h-[350px]"></div>
             </div>
 
-            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col">
+            <div class="bg-neutral-200/60 p-3 rounded-xl border border-neutral-300 flex flex-col min-w-0 md:snap-start">
               <div class="flex justify-between items-center pb-2 mb-2 border-b border-neutral-300">
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Concluído</span>
                 <span id="kanban-c-concluido" class="text-xs bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded">0</span>
@@ -1602,49 +1607,48 @@
         const resp = usuarios.find(u => u.id === t.colaboradorId);
 
         const card = document.createElement('div');
-        card.className = `p-3 rounded-lg border shadow-sm transition bg-white ${estaAtrasada ? 'border-red-500' : 'border-neutral-200'}`;
+        // Cartão: tudo quebra linha dentro da largura da coluna (nada vaza)
+        card.className = `kb-cartao min-w-0 p-3 rounded-xl border shadow-sm transition bg-white [overflow-wrap:anywhere] ${estaAtrasada ? 'border-red-500' : 'border-neutral-200'}`;
 
         const botoesGestao = [
-          pode('atividades.transferir') && t.status !== 'Concluído' ? `<button onclick="transferirTarefa('${t.id}')" title="Transferir para outro responsável" class="px-2 py-0.5 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] text-violet-800 font-bold">⇄ Transferir</button>` : '',
-          podeAlterarTarefa(t) ? `<button onclick="abrirEdicaoTarefa('${t.id}')" title="Editar atividade" class="text-[10px] text-neutral-700 font-bold hover:underline">✎ Editar</button>` : '',
-          podeExcluirTarefa(t) ? `<button onclick="excluirTarefaGestor('${t.id}')" class="text-[10px] text-red-600 font-bold hover:underline">Excluir</button>` : ''
+          pode('atividades.transferir') && t.status !== 'Concluído' ? `<button type="button" onclick="transferirTarefa('${t.id}')" title="Transferir para outro responsável" class="px-2 py-1 rounded border border-violet-300 bg-violet-50 hover:bg-violet-100 text-[10px] text-violet-800 font-bold whitespace-nowrap">⇄ Transferir</button>` : '',
+          podeAlterarTarefa(t) ? `<button type="button" onclick="abrirEdicaoTarefa('${t.id}')" title="Editar atividade" class="px-1 py-1 text-[10px] text-neutral-700 font-bold hover:underline whitespace-nowrap">✎ Editar</button>` : '',
+          podeExcluirTarefa(t) ? `<button type="button" onclick="excluirTarefaGestor('${t.id}')" title="Excluir atividade" class="px-1 py-1 text-[10px] text-red-600 font-bold hover:underline whitespace-nowrap">Excluir</button>` : ''
         ].filter(Boolean).join('');
-        const botaoExcluir = botoesGestao
-          ? `<span class="flex items-center gap-2">${botoesGestao}</span>`
-          : '';
         const prioridade = t.prioridade || 'Média';
         const acoes = botoesAcaoTarefa(t);
+        const cronometro = t.status === 'Em Produção' && t.sessaoIniciadaEm
+          ? `<span class="shrink-0 font-mono font-bold text-red-600 tabular-nums" title="Tempo desta sessão" data-cronometro="${t.sessaoIniciadaEm}">${fmtCronometro(t.sessaoIniciadaEm)}</span>` : '';
 
         card.innerHTML = `
-          <div class="flex justify-between items-start mb-1 gap-2">
-            <span class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${pr ? escaparHtml(pr.nome) : 'Projeto'}</span>
-            <div class="flex gap-1 shrink-0">
-              <span class="text-[9px] font-black px-1 rounded ${CORES_PRIORIDADE[prioridade] || 'bg-neutral-200'}">${escaparHtml(prioridade).toUpperCase()}</span>
-              ${estaAtrasada ? '<span class="text-[9px] bg-red-600 text-white font-black px-1 rounded">ATRASADA</span>' : ''}
+          <div class="flex items-start justify-between gap-2 mb-1.5">
+            <span class="min-w-0 pt-0.5 text-[10px] uppercase font-bold text-neutral-500 tracking-wider leading-tight">${pr ? escaparHtml(pr.nome) : 'Projeto'}</span>
+            <div class="flex flex-wrap justify-end gap-1 shrink-0 max-w-[65%]">
+              <span class="text-[9px] font-black px-1.5 py-0.5 rounded leading-none ${CORES_PRIORIDADE[prioridade] || 'bg-neutral-200'}">${escaparHtml(prioridade).toUpperCase()}</span>
+              ${estaAtrasada ? '<span class="text-[9px] bg-red-600 text-white font-black px-1.5 py-0.5 rounded leading-none">ATRASADA</span>' : ''}
             </div>
           </div>
-          <h4 class="font-bold text-xs text-neutral-900 mb-1 leading-snug"><button onclick="abrirDetalheTarefa('${t.id}')" class="text-left hover:text-red-600 hover:underline">${escaparHtml(t.titulo)}</button></h4>
+          <h4 class="font-bold text-[13px] text-neutral-900 mb-1 leading-snug"><button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="text-left hover:text-red-600 hover:underline">${escaparHtml(t.titulo)}</button></h4>
           ${htmlVinculoJob(t)}
           ${typeof cpChipTarefa === 'function' ? cpChipTarefa(t) : ''}
-          ${t.descricao ? `<p class="text-[11px] text-neutral-500 mb-1 line-clamp-2">${escaparHtml(t.descricao)}</p>` : ''}
-          <p class="text-[11px] text-red-600 font-semibold mb-2">Pilar: ${pi ? escaparHtml(pi.nome) : 'Geral'}</p>
+          ${t.descricao ? `<p class="text-[11px] text-neutral-500 mb-1.5 line-clamp-2 leading-snug">${escaparHtml(t.descricao)}</p>` : ''}
+          <p class="text-[11px] text-red-600 font-semibold mb-2 leading-snug">Pilar: ${pi ? escaparHtml(pi.nome) : 'Geral'}</p>
 
-          <div class="border-t border-neutral-100 pt-1.5 flex justify-between items-center text-[10px] text-neutral-600">
-            <span>Resp: <strong>${resp ? escaparHtml(resp.nome) : 'N/A'}</strong></span>
-            <span>Prazo: <strong>${formatarData(t.prazo)}</strong></span>
-          </div>
-
-          <div class="mt-1 flex justify-between items-center text-[10px] font-bold text-neutral-700">
-            <span>${textoHorasCard(t)}</span>
-            ${t.status === 'Em Produção' && t.sessaoIniciadaEm ? `<span class="font-mono text-red-600 tabular-nums" title="Tempo desta sessão" data-cronometro="${t.sessaoIniciadaEm}">${fmtCronometro(t.sessaoIniciadaEm)}</span>` : ''}
-          </div>
+          <dl class="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-neutral-100 bg-neutral-50 p-2 text-[10px] leading-tight">
+            <div class="min-w-0"><dt class="text-neutral-500">Responsável</dt><dd class="font-bold text-neutral-800">${resp ? escaparHtml(resp.nome) : 'N/A'}</dd></div>
+            <div class="min-w-0"><dt class="text-neutral-500">Prazo</dt><dd class="font-bold ${estaAtrasada ? 'text-red-600' : 'text-neutral-800'}">${formatarData(t.prazo)}</dd></div>
+            <div class="col-span-2 flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-200">
+              <span class="min-w-0 font-semibold text-neutral-700">${textoHorasCard(t)}</span>
+              ${cronometro}
+            </div>
+          </dl>
 
           ${htmlChipArquivos(t)}
           ${acoes ? `<div class="mt-2 flex flex-wrap gap-1.5">${acoes}</div>` : ''}
 
-          <div class="mt-2 pt-2 border-t border-neutral-100 flex justify-between items-center">
-            ${botaoExcluir}
-            <button onclick="abrirDetalheTarefa('${t.id}')" class="text-[10px] font-bold text-neutral-600 hover:text-red-600 hover:underline ml-auto">Detalhes e anotações →</button>
+          <div class="mt-2 pt-2 border-t border-neutral-100 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            ${botoesGestao}
+            <button type="button" onclick="abrirDetalheTarefa('${t.id}')" title="Detalhes e anotações" class="ml-auto px-1 py-1 text-[10px] font-bold text-neutral-600 hover:text-red-600 hover:underline whitespace-nowrap">Detalhes →</button>
           </div>
         `;
 
@@ -3265,22 +3269,22 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122402"></script>
-  <script src="projetos-arquivos.js?v=2026122402"></script>
-  <script src="relatorios.js?v=2026122402"></script>
-  <script src="notificacoes.js?v=2026122402"></script>
-  <script src="transferencia-lote.js?v=2026122402"></script>
-  <script src="kanban-filtros.js?v=2026122402"></script>
-  <script src="subatividades.js?v=2026122402"></script>
-  <script src="arquivos-atividade.js?v=2026122402"></script>
-  <script src="painel-ao-vivo.js?v=2026122402"></script>
-  <script src="compras.js?v=2026122402"></script>
-  <script src="tempo-real.js?v=2026122402"></script>
-  <script src="editar-atividade.js?v=2026122402"></script>
-  <script src="admin.js?v=2026122402"></script>
-  <script src="trade-formulario.js?v=2026122402"></script>
-  <script src="campanhas.js?v=2026122402"></script>
-  <script src="criacao-formulario.js?v=2026122402"></script>
-  <script src="layout.js?v=2026122402"></script>
+  <script src="kpis.js?v=2026122403"></script>
+  <script src="projetos-arquivos.js?v=2026122403"></script>
+  <script src="relatorios.js?v=2026122403"></script>
+  <script src="notificacoes.js?v=2026122403"></script>
+  <script src="transferencia-lote.js?v=2026122403"></script>
+  <script src="kanban-filtros.js?v=2026122403"></script>
+  <script src="subatividades.js?v=2026122403"></script>
+  <script src="arquivos-atividade.js?v=2026122403"></script>
+  <script src="painel-ao-vivo.js?v=2026122403"></script>
+  <script src="compras.js?v=2026122403"></script>
+  <script src="tempo-real.js?v=2026122403"></script>
+  <script src="editar-atividade.js?v=2026122403"></script>
+  <script src="admin.js?v=2026122403"></script>
+  <script src="trade-formulario.js?v=2026122403"></script>
+  <script src="campanhas.js?v=2026122403"></script>
+  <script src="criacao-formulario.js?v=2026122403"></script>
+  <script src="layout.js?v=2026122403"></script>
 </body>
 </html>
