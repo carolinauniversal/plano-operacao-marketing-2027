@@ -1009,7 +1009,7 @@ function cmpOpcoesFormaPgto(atual) {
 function cmpAbrirFormulario(compraId = null) {
   if (!cmpPodeEditar(compraId ? 'alterar' : 'inserir')) return;
   if (!projetos.length || !tiposGasto.length) {
-    notificar('Cadastre ao menos um projeto com pilar e um tipo de gasto em "Definição Orçamentária" antes de lançar compras.', 'erro');
+    notificar('Cadastre ao menos um projeto com pilar e um tipo de gasto na página do projeto (guia Projetos) antes de lançar compras.', 'erro');
     return;
   }
   const c = compraId ? cmpCompra(compraId) : null;
