@@ -42,6 +42,7 @@ function rtRedesenhar() {
   if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
   if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
   if (typeof pcrAoAtualizarDados === 'function') pcrAoAtualizarDados(); // pedidos-criacao.js (se estiver aberta)
+  if (typeof pjAoAtualizarDados === 'function') pjAoAtualizarDados(); // projetos-pagina.js (se estiver aberta)
 
   colunas.forEach((c, i) => { c.scrollTop = rolagens[i]; });
   window.scrollTo(window.scrollX, rolagemPagina);
