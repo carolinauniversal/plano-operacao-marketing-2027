@@ -14,8 +14,20 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Tema claro/escuro e efeitos: aplicados antes de desenhar a página (escolha guardada no aparelho; layout.js) -->
+  <script>
+    (function () {
+      var r = document.documentElement;
+      try {
+        var t = localStorage.getItem('universal-tema');
+        if (t !== 'claro' && t !== 'escuro') t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
+        r.dataset.tema = t;
+        r.dataset.efeitos = localStorage.getItem('universal-efeitos') === 'suaves' ? 'suaves' : 'completos';
+      } catch (e) { r.dataset.tema = 'escuro'; r.dataset.efeitos = 'completos'; }
+    })();
+  </script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2026122407">
+  <link rel="stylesheet" href="layout.css?v=2027010401">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -131,6 +143,8 @@
         </div>
 
         <div class="flex items-center justify-end gap-2 sm:gap-3">
+          <button id="btnTema" type="button" onclick="lyAlternarTema(event)" class="topo-botao" aria-label="Mudar o tema">Tema</button>
+          <button id="btnEfeitos" type="button" onclick="lyAlternarEfeitos()" class="topo-botao hidden sm:inline-flex" aria-label="Efeitos visuais">Efeitos</button>
           <button id="btnInstalarApp" type="button" onclick="instalarApp()" class="hidden topo-botao">⬇ Instalar app</button>
           <button id="btnNotificacoes" type="button" onclick="notifAlternar()" class="hidden px-3 py-1.5 rounded-full text-xs font-bold transition">🔔 Ativar avisos</button>
           <div class="text-right hidden sm:block">
@@ -3394,6 +3408,6 @@
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2026122407"></script>
   <script src="projetos-pagina.js?v=2027010301"></script>
-  <script src="layout.js?v=2026122407"></script>
+  <script src="layout.js?v=2027010401"></script>
 </body>
 </html>
