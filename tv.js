@@ -89,6 +89,7 @@ function tvAbrir(somente = false) {
 function tvFechar() {
   if (!tv.aberto) return;
   tv.aberto = false;
+  tv.animou = false;
   clearInterval(tv.timerRelogio); clearInterval(tv.timerDados); clearTimeout(tv.timerCursor); clearTimeout(tv.timerSair);
   document.removeEventListener('keydown', tvTecla);
   document.removeEventListener('mousemove', tvMostrarCursor);
@@ -288,7 +289,10 @@ function tvDesenhar() {
   const carregou = !!tv.dados;
   const m = tvModelo();
   const ocioso = raiz.classList.contains('tv-ocioso');
-  raiz.className = 'tv-raiz' + (ocioso ? ' tv-ocioso' : '');
+  // O vidro se forma só na primeira vez que os dados chegam (as atualizações de 30 s não piscam)
+  const entrada = carregou && !tv.animou;
+  if (entrada) tv.animou = true;
+  raiz.className = 'tv-raiz' + (ocioso ? ' tv-ocioso' : '') + (entrada ? ' tv-entrada' : '');
   raiz.innerHTML = `
     ${tvHtmlTopo()}
     ${carregou ? `${tvHtmlKpis(m)}
@@ -551,7 +555,7 @@ function tvInjetarEstilo() {
 body.tv-ativo { overflow: hidden !important; }
 .tv-raiz { --u: min(1vh, 0.5625vw); box-sizing: border-box; height: 100vh; width: 100vw; overflow: hidden; color: #fafafa;
   display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: calc(var(--u) * 1.6); padding: calc(var(--u) * 2.2) calc(var(--u) * 3);
-  background-color: #1c0104; background-image: radial-gradient(ellipse 80% 75% at 50% 45%, #6c0612 0%, #4e030c 32%, #330208 64%, #1c0104 100%);
+  background-color: #111113; background-image: radial-gradient(44vw 44vw at 4% -6%, rgba(220,38,38,.2), transparent 70%), radial-gradient(40vw 40vw at 102% 14%, rgba(124,58,237,.13), transparent 70%), radial-gradient(50vw 50vw at 44% 114%, rgba(14,165,233,.09), transparent 70%);
   font-family: inherit; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 .tv-raiz *, .tv-raiz *::before, .tv-raiz *::after { box-sizing: border-box; }
 .tv-raiz p, .tv-raiz h1, .tv-raiz h2 { margin: 0; }
@@ -582,26 +586,28 @@ body.tv-ativo { overflow: hidden !important; }
 @keyframes tvPulso { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.35); } 70% { box-shadow: 0 0 0 calc(var(--u) * 1.1) rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
 
 .tv-kpis { display: grid; grid-template-columns: 1.9fr 1fr 1fr 1fr 1fr; gap: calc(var(--u) * 1.6); }
-.tv-kpi, .tv-cartao { background: linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.1);
-  border-radius: calc(var(--u) * 1.8); box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * -2) rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); min-width: 0; min-height: 0; }
+.tv-kpi, .tv-cartao { background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.1);
+  border-radius: calc(var(--u) * 1.8); box-shadow: 0 calc(var(--u) * 2.2) calc(var(--u) * 5) calc(var(--u) * -2.2) rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(22px) saturate(165%); backdrop-filter: blur(22px) saturate(165%); min-width: 0; min-height: 0; }
+/* Indicadores em vidro colorido (mesmo estilo do app no tema escuro): a cor vem da situação */
+.tv-kpi { --tinta: rgba(255,255,255,.55); background: linear-gradient(150deg, color-mix(in srgb, var(--tinta) 22%, transparent), color-mix(in srgb, var(--tinta) 6%, transparent));
+  border-color: color-mix(in srgb, var(--tinta) 55%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 calc(var(--u) * 1.8) calc(var(--u) * 4.4) calc(var(--u) * -2) color-mix(in srgb, var(--tinta) 70%, transparent); }
 .tv-kpi { position: relative; overflow: hidden; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.2); }
-.tv-kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--u) * .5); background: rgba(255,255,255,.18); }
+.tv-kpi::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.12), transparent 38%); }
 .tv-kpi-rot { display: flex; align-items: center; gap: calc(var(--u) * .8); font-size: calc(var(--u) * 1.45); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: rgba(255,255,255,.62); white-space: nowrap; }
 .tv-kpi-num { font-size: calc(var(--u) * 7.4); font-weight: 900; line-height: .95; letter-spacing: -0.04em; margin-top: calc(var(--u) * .5) !important; }
 .tv-kpi-sub { font-size: calc(var(--u) * 1.45); color: rgba(255,255,255,.6); font-weight: 600; margin-top: calc(var(--u) * .6) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-kpi-linha { display: flex; align-items: flex-end; gap: calc(var(--u) * 2.4); }
 .tv-kpi-dist { flex: 1; min-width: 0; padding-bottom: calc(var(--u) * .6); }
 .tv-kpi-dist .tv-legendas { margin-top: calc(var(--u) * 1); }
-.tv-kpi-producao::before { background: #ef4444; }
+.tv-kpi-producao { --tinta: #ef4444; }
 .tv-kpi-producao .tv-kpi-num { color: #fff; }
-.tv-kpi-alerta { background: linear-gradient(135deg, rgba(239,68,68,.55), rgba(153,27,27,.55)); border-color: rgba(252,165,165,.45); }
-.tv-kpi-alerta::before { background: #fecaca; }
+.tv-kpi-alerta { --tinta: #ef4444; background: linear-gradient(150deg, rgba(239,68,68,.5), rgba(153,27,27,.38)); border-color: rgba(252,165,165,.6); }
 .tv-kpi-alerta .tv-kpi-rot, .tv-kpi-alerta .tv-kpi-sub { color: rgba(255,255,255,.88); }
-.tv-kpi-ok::before { background: #34d399; }
-.tv-kpi-atencao::before { background: #f59e0b; }
+.tv-kpi-ok { --tinta: #10b981; }
+.tv-kpi-atencao { --tinta: #f59e0b; }
 .tv-kpi-atencao .tv-kpi-num { color: #fcd34d; }
-.tv-kpi-feito::before { background: #10b981; }
+.tv-kpi-feito { --tinta: #10b981; }
 .tv-kpi-feito .tv-kpi-num { color: #6ee7b7; }
 .tv-barra { display: flex; height: calc(var(--u) * 1.5); border-radius: 999px; overflow: hidden; gap: 2px; background: rgba(0,0,0,.25); }
 .tv-barra span { display: block; min-width: 4px; }
@@ -687,7 +693,7 @@ body.tv-ativo { overflow: hidden !important; }
 .tv-projeto-nome { font-size: calc(var(--u) * 1.6); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tv-projeto-quem { display: flex; flex-shrink: 0; }
 .tv-mini-avatar { font-style: normal; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); border-radius: 999px; display: grid; place-items: center; margin-left: calc(var(--u) * -.5);
-  font-size: calc(var(--u) * 1); font-weight: 900; background: #dc2626; color: #fff; border: 2px solid #3b040a; }
+  font-size: calc(var(--u) * 1); font-weight: 900; background: #dc2626; color: #fff; border: 2px solid #111113; }
 .tv-projeto-nums { display: flex; flex-wrap: wrap; gap: calc(var(--u) * .3) calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.3); font-weight: 600; color: rgba(255,255,255,.6); }
 .tv-n-prod { color: #fca5a5; font-weight: 800; }
 .tv-n-atraso { color: #fff; background: rgba(220,38,38,.7); border-radius: 4px; padding: 0 calc(var(--u) * .5); font-weight: 800; }
@@ -695,7 +701,14 @@ body.tv-ativo { overflow: hidden !important; }
 .tv-carregando { grid-row: 2 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); font-size: calc(var(--u) * 2); color: rgba(255,255,255,.7); font-weight: 700; text-align: center; }
 .tv-erro-grande { color: #fca5a5; font-size: calc(var(--u) * 2.4); max-width: 70vw; }
 .tv-pulso { width: calc(var(--u) * 3); height: calc(var(--u) * 3); border-radius: 999px; background: #ef4444; animation: tvPulso 1.4s infinite; }
-@media (prefers-reduced-motion: reduce) { .tv-ponto, .tv-pulso { animation: none; } }
+/* Abertura: cada bloco de vidro se forma em 3D, em sequência */
+@keyframes tvVidro { 0% { opacity: 0; transform: perspective(1400px) rotateX(16deg) translate3d(0, calc(var(--u) * 3), -80px) scale(.95); filter: blur(14px); } 60% { opacity: 1; filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes tvBrilho { from { transform: translateX(-140%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+.tv-entrada .tv-topo, .tv-entrada .tv-kpi, .tv-entrada .tv-cartao { animation: tvVidro .9s cubic-bezier(.32,.72,0,1) both; }
+.tv-entrada .tv-kpi:nth-child(2) { animation-delay: .07s; } .tv-entrada .tv-kpi:nth-child(3) { animation-delay: .14s; } .tv-entrada .tv-kpi:nth-child(4) { animation-delay: .21s; } .tv-entrada .tv-kpi:nth-child(5) { animation-delay: .28s; }
+.tv-entrada .tv-corpo > .tv-cartao { animation-delay: .32s; } .tv-entrada .tv-lateral .tv-cartao:nth-child(1) { animation-delay: .4s; } .tv-entrada .tv-lateral .tv-cartao:nth-child(2) { animation-delay: .48s; }
+.tv-entrada .tv-kpi::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none; background: linear-gradient(105deg, transparent, rgba(255,255,255,.3), transparent); animation: tvBrilho 1.1s .3s cubic-bezier(.32,.72,0,1) both; }
+@media (prefers-reduced-motion: reduce) { .tv-ponto, .tv-pulso { animation: none; } .tv-entrada .tv-topo, .tv-entrada .tv-kpi, .tv-entrada .tv-cartao, .tv-entrada .tv-kpi::after { animation: none; } }
 `;
   const el = document.createElement('style');
   el.id = 'tvEstilo';
