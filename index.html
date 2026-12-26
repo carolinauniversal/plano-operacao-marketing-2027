@@ -251,13 +251,13 @@
           <!-- Blocos: hoje, semana e mês -->
           <div id="colab-blocos-prazo" class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start"></div>
 
-          <div>
-            <h2 class="text-base font-black text-neutral-900">Minhas atividades por projeto</h2>
-            <p class="text-xs text-neutral-500">Um bloco por projeto, com as horas que você já consumiu.</p>
-          </div>
-
-          <!-- Blocos por projeto -->
-          <div id="colab-blocos-projetos" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"></div>
+          <!-- As atividades por projeto ficam na guia Projetos (cronograma, equipe e as suas atividades em cada um).
+               O bloco continua no HTML, oculto, porque renderizarDashboardColaborador() ainda escreve nele. -->
+          <button type="button" onclick="navegarGestor('projetos')" id="colab-atalho-projetos" class="hidden w-full text-left glass-card rounded-xl border border-neutral-200 p-4 hover:border-neutral-900 transition">
+            <span class="block text-sm font-black text-neutral-900">Ver minhas atividades por projeto →</span>
+            <span class="block text-xs text-neutral-500">Em Projetos: o cronograma, a equipe e as suas atividades de cada projeto.</span>
+          </button>
+          <div id="colab-blocos-projetos" class="hidden"></div>
         </section>
 
 
@@ -450,8 +450,9 @@
             </div>
           </div>
 
-          <!-- ANDAMENTO DAS ATIVIDADES POR PROJETO -->
-          <div class="glass-card rounded-xl border border-neutral-200 overflow-hidden">
+          <!-- ANDAMENTO DAS ATIVIDADES POR PROJETO: oculto (o acompanhamento fica em Projetos, Ao vivo e Relatórios);
+               o HTML continua aqui porque renderizarPainelAndamento() ainda escreve nestes elementos -->
+          <div class="hidden glass-card rounded-xl border border-neutral-200 overflow-hidden">
             <div class="p-4 border-b border-neutral-200 bg-neutral-50 flex flex-wrap justify-between items-center gap-3">
               <div>
                 <h2 class="font-black text-neutral-900 text-base">Andamento das Atividades por Projeto</h2>
@@ -474,7 +475,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div class="hidden grid grid-cols-1 lg:grid-cols-5 gap-6">
             <div class="glass-card rounded-xl border border-neutral-200 overflow-hidden lg:col-span-3">
               <div class="p-4 border-b border-neutral-200">
                 <h3 class="font-bold text-sm text-neutral-900">Horas por Colaborador × Projeto</h3>
@@ -1347,7 +1348,8 @@
         case 'kanban_geral': return podeAlgum('atividades_proprias.ver', 'atividades_equipe.ver');
         case 'budget': return pode('orcamento.ver');
         case 'compras': return pode('compras.ver');
-        case 'pilares': return pode('projetos.ver');
+        // Definição Orçamentária foi incorporada à página de cada projeto (guia Projetos)
+        case 'pilares': return false;
         case 'projetos': return podeAlgum('projetos.ver', 'meus_projetos.ver');
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
@@ -1378,7 +1380,11 @@
       if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
       document.getElementById('btnModoTv').classList.toggle('hidden', !pode('painel_tv.ver'));
 
-      const inicial = ['budget', 'dashboard', 'kanban_geral', 'compras', 'pilares', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'].find(abaPermitida);
+      // Quem não executa atividades e vê relatórios (ex.: diretoria) começa pela visão executiva
+      const ordemInicial = !pode('atividades.receber') && abaPermitida('relatorios')
+        ? ['relatorios', 'projetos', 'budget']
+        : ['budget', 'dashboard', 'kanban_geral', 'projetos', 'compras', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'];
+      const inicial = ordemInicial.find(abaPermitida);
       if (inicial) navegarGestor(inicial);
       else {
         document.getElementById('container-colaborador').classList.add('hidden');
@@ -1427,6 +1433,7 @@
     function navegarGestor(aba) {
       if (aba === 'kanban') aba = 'kanban_geral';
       if (aba === 'equipe') aba = 'admin';
+      if (aba === 'pilares') aba = 'projetos'; // pilares, KPIs e PDF ficam na página de cada projeto
       if (!abaPermitida(aba)) return;
       abaAtual = aba;
       resetarTelas();
@@ -1609,6 +1616,7 @@
                 </details>` : ''}
             </section>`;
         }).join('') || '<div class="glass-card rounded-xl border border-dashed border-neutral-300 p-6 text-center text-xs text-neutral-500 lg:col-span-2">Você ainda não tem atividades em nenhum projeto.</div>';
+      document.getElementById('colab-atalho-projetos').classList.toggle('hidden', !abaPermitida('projetos'));
 
       renderizarBannerEmProducao();
     }
@@ -3367,16 +3375,16 @@
 
   </script>
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
-  <script src="kpis.js?v=2026122407"></script>
+  <script src="kpis.js?v=2027010301"></script>
   <script src="projetos-arquivos.js?v=2026122407"></script>
-  <script src="relatorios.js?v=2026122407"></script>
+  <script src="relatorios.js?v=2027010301"></script>
   <script src="notificacoes.js?v=2026122407"></script>
   <script src="transferencia-lote.js?v=2026122407"></script>
   <script src="kanban-filtros.js?v=2026122407"></script>
   <script src="subatividades.js?v=2026122407"></script>
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
-  <script src="compras.js?v=2026122407"></script>
+  <script src="compras.js?v=2027010301"></script>
   <script src="tempo-real.js?v=2026122601"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2027010201"></script>
@@ -3385,7 +3393,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2026122407"></script>
-  <script src="projetos-pagina.js?v=2027010201"></script>
+  <script src="projetos-pagina.js?v=2027010301"></script>
   <script src="layout.js?v=2026122407"></script>
 </body>
 </html>
