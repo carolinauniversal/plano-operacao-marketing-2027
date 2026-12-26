@@ -44,7 +44,13 @@ const ADM_LISTAS = [
     cfg: { chave: 'texto_final', tipo: 'bool', rotulo: 'Pede o texto final', padrao: false } },
   { lista: 'criacao_escopo_video', rotulo: 'Etapas de produção de vídeo', ajuda: 'Escopo do vídeo (marcação múltipla). Itens com "grava" no nome abrem participantes e gravação; com "edi" ou "adapta", os materiais para edição.' },
   { lista: 'criacao_tom_video', rotulo: 'Tons de vídeo', ajuda: 'Como o vídeo deve soar.' },
-  { lista: 'criacao_uso_peca', rotulo: 'Uso digital ou impresso', ajuda: 'Uso das artes. Itens com "impress" no nome pedem as especificações da gráfica; com "digital", formato e dimensões.' }
+  { lista: 'criacao_uso_peca', rotulo: 'Uso digital ou impresso', ajuda: 'Uso das artes. Itens com "impress" no nome pedem as especificações da gráfica; com "digital", formato e dimensões.' },
+  // Plano de mídias digitais (projetos-pagina.js): canais dos programas e etapas das peças de conteúdo
+  { lista: 'conteudo_rede', secao: 'Conteúdo digital', rotulo: 'Redes sociais', ajuda: 'Redes em que os programas publicam. Aparecem nos canais de cada programa e no calendário de publicações.' },
+  { lista: 'conteudo_formato', rotulo: 'Formatos de conteúdo', ajuda: 'Formatos das publicações (Reels, Carrossel, Live...). A natureza define quais etapas de produção uma peça desse formato recebe.',
+    cfg: { chave: 'natureza', tipo: 'select', rotulo: 'Natureza', padrao: 'arte', opcoes: { video: 'Vídeo', arte: 'Arte / imagem', texto: 'Texto', ao_vivo: 'Ao vivo' } } },
+  { lista: 'conteudo_etapa', rotulo: 'Etapas de produção', ajuda: 'Etapas que viram atividades de cada peça de conteúdo, na ordem desta lista. Cada etapa vale para todas as naturezas ou só para uma (ex.: Gravação só em vídeo).',
+    cfg: { chave: 'aplica', tipo: 'select', rotulo: 'Vale para', padrao: 'todos', opcoes: { todos: 'Todas as peças', video: 'Só vídeo', arte: 'Só arte / imagem', texto: 'Só texto', ao_vivo: 'Só ao vivo' } } }
 ];
 
 // Modelos de detalhamento do tipo de ação (mesmos nomes de trade-formulario.js)
