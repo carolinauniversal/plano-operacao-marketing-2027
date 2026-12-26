@@ -1067,6 +1067,12 @@
         dataInicio: p.data_inicio || null,
         dataFim: p.data_fim || null,
         situacao: p.situacao || 'ativo',
+        // Programa do plano de mídias digitais (projetos-pagina.js)
+        descricao: p.descricao || '',
+        pilarEditorialId: p.pilar_editorial_id || null,
+        frequencia: p.frequencia || null,
+        frequenciaQtd: p.frequencia_qtd || null,
+        canais: Array.isArray(p.canais) ? p.canais : [],
         // PDF de detalhamento do projeto (projetos-arquivos.js)
         arquivo: p.arquivo_path ? {
           path: p.arquivo_path,
@@ -3373,13 +3379,13 @@
   <script src="compras.js?v=2026122407"></script>
   <script src="tempo-real.js?v=2026122601"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
-  <script src="admin.js?v=2026122407"></script>
+  <script src="admin.js?v=2027010201"></script>
   <script src="trade-formulario.js?v=2026122407"></script>
   <script src="campanhas.js?v=2026122407"></script>
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2026122407"></script>
-  <script src="projetos-pagina.js?v=2026122602"></script>
+  <script src="projetos-pagina.js?v=2027010201"></script>
   <script src="layout.js?v=2026122407"></script>
 </body>
 </html>
