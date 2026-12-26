@@ -1,0 +1,635 @@
+// ===== PROJETOS: lista por plano e página de cada projeto =====
+// Cada projeto tem uma página com visão geral, cronograma (com previsão de estouro), atividades,
+// equipe, orçamento e despesas (compras), KPIs e documentos. Endereço próprio: #projeto/<id>.
+// Permissões: ver = projetos.ver; editar plano, datas e situação = projetos.alterar (o banco confere).
+// Usa as globais de index.html, subatividades.js, compras.js, kpis.js e projetos-arquivos.js.
+
+const PJ_HORAS_DIA = 8;
+const PJ_SITUACOES = { ativo: 'Ativo', suspenso: 'Suspenso', encerrado: 'Encerrado' };
+const PJ_TIPOS_PLANO = { estrategico: 'Estratégico', digital: 'Mídias Digitais' };
+const PJ_SELO = {
+  no_prazo: { rotulo: 'No prazo', icone: '✓', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  risco: { rotulo: 'Em risco', icone: '!', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  estourado: { rotulo: 'Estourado', icone: '▲', cls: 'bg-red-600 text-white border-red-600' },
+  concluido: { rotulo: 'Concluído', icone: '✓', cls: 'bg-neutral-900 text-white border-neutral-900' },
+  sem_datas: { rotulo: 'Sem datas', icone: '–', cls: 'bg-neutral-100 text-neutral-600 border-neutral-300' },
+  suspenso: { rotulo: 'Suspenso', icone: '‖', cls: 'bg-neutral-200 text-neutral-700 border-neutral-300' },
+  encerrado: { rotulo: 'Encerrado', icone: '■', cls: 'bg-neutral-200 text-neutral-700 border-neutral-300' }
+};
+
+let planos = [];
+let pjAtual = null;                       // id do projeto aberto (null = lista)
+const pjFiltro = { plano: 'todos', situacao: 'ativos', busca: '' };
+
+const pjEl = id => document.getElementById(id);
+const pjDia = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const pjFimDoDia = d => { const x = new Date(d); x.setHours(23, 59, 59, 999); return x; };
+const pjData = d => d ? d.toLocaleDateString('pt-BR') : '—';
+const pjAttr = s => escaparHtml(String(s == null ? '' : s));
+
+async function pjCarregarPlanos() {
+  const { data, error } = await clienteSupabase.from('planos').select('*').order('ordem');
+  planos = error ? [] : (data || []);
+}
+
+// ---------------------------------------------------------------------------
+// Dias úteis (segunda a sexta)
+// ---------------------------------------------------------------------------
+function pjDiasUteis(de, ate) {
+  let n = 0;
+  for (let d = pjDia(de); d <= ate; d.setDate(d.getDate() + 1)) { const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
+  return n;
+}
+function pjSomarDiasUteis(de, n) {
+  const d = pjDia(de);
+  let restam = n;
+  while (restam > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) restam--; }
+  return pjFimDoDia(d);
+}
+
+// ---------------------------------------------------------------------------
+// Cálculo do cronograma e da previsão de estouro
+// ---------------------------------------------------------------------------
+function pjTarefasDo(projetoId) { return tarefas.filter(t => t.projetoId === projetoId); }
+
+// Horas que faltam numa atividade com tempo previsto (pelo total do job, sem ficar negativo)
+function pjRestante(t) {
+  if (t.tarefaPaiId || !(Number(t.tempo_estimado) > 0)) return 0;
+  return Math.max(0, Number(t.tempo_estimado) - horasParaEstimativa(t));
+}
+
+function pjCronograma(p) {
+  const agora = new Date();
+  const hoje = pjDia(agora);
+  const doProj = pjTarefasDo(p.id);
+  const abertas = doProj.filter(t => t.status !== 'Concluído');
+  const ini = p.dataInicio ? dataDeISO(p.dataInicio) : null;
+  const fim = p.dataFim ? pjFimDoDia(dataDeISO(p.dataFim)) : null;
+  const sugerido = periodoProjeto(p.id);
+
+  const naoIniciadas = abertas.filter(t => t.status === 'A Fazer' && !t.iniciadoEm && t.previsaoInicio && new Date(t.previsaoInicio) < agora);
+  const alemDoFim = fim ? abertas.filter(t => terminoEsperado(t) > fim) : [];
+  const atrasadas = abertas.filter(t => terminoEsperado(t) < agora);
+  const maiorTermino = abertas.length ? new Date(Math.max(...abertas.map(t => terminoEsperado(t).getTime()))) : null;
+
+  // Carga por pessoa: tudo o que ela ainda tem para fazer (em todos os projetos) até o fim deste
+  const carga = [...new Set(abertas.map(t => t.colaboradorId))].map(id => {
+    const dela = tarefas.filter(t => t.colaboradorId === id && t.status !== 'Concluído' && t.status !== 'Aprovação');
+    const naJanela = fim ? dela.filter(t => t.projetoId === p.id || terminoEsperado(t) <= fim) : dela;
+    const restante = naJanela.reduce((s, t) => s + pjRestante(t), 0);
+    const noProjeto = dela.filter(t => t.projetoId === p.id).reduce((s, t) => s + pjRestante(t), 0);
+    const capacidade = fim ? pjDiasUteis(hoje, fim) * PJ_HORAS_DIA : null;
+    const terminaria = restante > 0 ? pjSomarDiasUteis(hoje, Math.ceil(restante / PJ_HORAS_DIA)) : null;
+    return { id, restante, noProjeto, capacidade, terminaria };
+  }).filter(c => c.noProjeto > 0).sort((a, b) => b.restante - a.restante);
+  const sobrecarregadas = fim ? carga.filter(c => c.restante > c.capacidade) : [];
+  const ultimaCarga = carga.reduce((m, c) => (c.terminaria && (!m || c.terminaria > m) ? c.terminaria : m), null);
+  const previsao = [maiorTermino, ultimaCarga].filter(Boolean).reduce((m, d) => (!m || d > m ? d : m), null);
+
+  const motivos = [];
+  if (naoIniciadas.length) motivos.push(`${naoIniciadas.length} atividade(s) deveriam ter começado e ainda não foram iniciadas`);
+  if (alemDoFim.length) motivos.push(`${alemDoFim.length} atividade(s) com término previsto depois do fim do projeto`);
+  if (sobrecarregadas.length) motivos.push(`${sobrecarregadas.map(c => nomeUsuario(c.id)).join(', ')}: horas restantes maiores que o tempo até o fim do projeto`);
+  if (atrasadas.length) motivos.push(`${atrasadas.length} atividade(s) com término previsto já vencido`);
+
+  let selo;
+  if (p.situacao === 'encerrado') selo = 'encerrado';
+  else if (p.situacao === 'suspenso') selo = 'suspenso';
+  else if (doProj.length && !abertas.length) selo = 'concluido';
+  else if (!fim) selo = 'sem_datas';
+  else if ((previsao && previsao > fim) || (abertas.length && agora > fim) || alemDoFim.length || sobrecarregadas.length) selo = 'estourado';
+  else if (naoIniciadas.length || atrasadas.length || (previsao && pjDiasUteis(previsao, fim) <= 2)) selo = 'risco';
+  else selo = 'no_prazo';
+  if (selo === 'estourado' && abertas.length && agora > fim && !motivos.length) motivos.push('O fim do projeto já passou e ainda há atividades abertas');
+
+  return { ini, fim, sugerido, doProj, abertas, naoIniciadas, alemDoFim, atrasadas, carga, sobrecarregadas, previsao, selo, motivos };
+}
+
+function pjSeloHtml(selo, grande = false) {
+  const s = PJ_SELO[selo];
+  return `<span class="inline-flex items-center gap-1 px-2 ${grande ? 'py-1 text-xs' : 'py-0.5 text-[10px]'} rounded border font-black uppercase whitespace-nowrap ${s.cls}">${s.icone} ${s.rotulo}</span>`;
+}
+
+function pjResumo(p) {
+  const c = pjCronograma(p);
+  const concluidas = c.doProj.filter(t => t.status === 'Concluído').length;
+  const orcado = p.pilares.reduce((s, x) => s + Number(x.orcado || 0), 0);
+  const gasto = p.pilares.reduce((s, x) => s + gastoDoPilar(x.id), 0);
+  const emProducao = c.doProj.filter(t => t.status === 'Em Produção');
+  return { c, concluidas, total: c.doProj.length, orcado, gasto, emProducao };
+}
+
+// ---------------------------------------------------------------------------
+// Entrada
+// ---------------------------------------------------------------------------
+function pjAbrir() {
+  const id = (location.hash.match(/^#projeto\/([\w-]{1,64})$/) || [])[1];
+  pjAtual = id && projetos.some(p => p.id === id) ? id : null;
+  pjRenderizar();
+}
+
+function pjAbrirProjeto(id) {
+  if (location.hash !== `#projeto/${id}`) history.pushState(null, '', `#projeto/${id}`);
+  pjAtual = id;
+  if (abaAtual !== 'projetos') navegarGestor('projetos');
+  else { pjRenderizar(); window.scrollTo(0, 0); }
+}
+
+function pjVoltarLista() {
+  if (location.hash.startsWith('#projeto/')) history.pushState(null, '', location.pathname + location.search);
+  pjAtual = null;
+  pjRenderizar();
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('popstate', () => {
+  if (!usuarioLogado) return;
+  const id = (location.hash.match(/^#projeto\/([\w-]{1,64})$/) || [])[1];
+  if (id && abaPermitida('projetos')) { pjAtual = id; if (abaAtual !== 'projetos') navegarGestor('projetos'); else pjRenderizar(); }
+  else if (abaAtual === 'projetos' && pjAtual) { pjAtual = null; pjRenderizar(); }
+});
+
+// Recarga automática (tempo-real.js): redesenha sem atrapalhar quem está digitando
+function pjAoAtualizarDados() {
+  const secao = pjEl('gestor-secao-projetos');
+  if (!secao || secao.classList.contains('hidden')) return;
+  const ativo = document.activeElement;
+  if (ativo && secao.contains(ativo) && /INPUT|SELECT|TEXTAREA/.test(ativo.tagName)) return;
+  pjRenderizar();
+}
+
+function pjRenderizar() {
+  const secao = pjEl('gestor-secao-projetos');
+  if (!secao || !usuarioLogado) return;
+  const p = pjAtual && projetos.find(x => x.id === pjAtual);
+  secao.innerHTML = p ? pjHtmlPagina(p) : pjHtmlLista();
+}
+
+// ---------------------------------------------------------------------------
+// Lista de projetos por plano
+// ---------------------------------------------------------------------------
+function pjFiltrar(campo, valor) { pjFiltro[campo] = valor; pjRenderizar(); }
+function pjBuscar(valor) {
+  pjFiltro.busca = valor;
+  clearTimeout(pjBuscar.t);
+  pjBuscar.t = setTimeout(() => { pjRenderizar(); const b = pjEl('pjBusca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 200);
+}
+
+function pjHtmlLista() {
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const termos = norm(pjFiltro.busca).split(/\s+/).filter(Boolean);
+  const visiveis = projetos.filter(p => {
+    if (pjFiltro.plano !== 'todos' && (p.planoId || 'sem') !== pjFiltro.plano) return false;
+    if (pjFiltro.situacao === 'ativos' && p.situacao !== 'ativo') return false;
+    if (pjFiltro.situacao === 'encerrados' && p.situacao === 'ativo') return false;
+    return termos.every(x => norm(p.nome).includes(x));
+  });
+  const resumos = new Map(visiveis.map(p => [p.id, pjResumo(p)]));
+  const conta = selo => visiveis.filter(p => resumos.get(p.id).c.selo === selo).length;
+  const tile = (rotulo, valor, detalhe, cor) => `
+    <div class="bg-white rounded-xl border border-neutral-200 border-l-4 p-3" style="border-left-color:${cor}">
+      <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
+      <p class="text-2xl font-black text-neutral-900 leading-tight mt-1">${valor}</p>
+      <p class="text-[10px] text-neutral-500">${detalhe}</p>
+    </div>`;
+
+  const grupos = [...planos.map(pl => ({ id: pl.id, nome: pl.nome, tipo: pl.tipo })), { id: 'sem', nome: 'Sem plano', tipo: null }]
+    .map(g => ({ ...g, itens: visiveis.filter(p => (p.planoId || 'sem') === g.id) }))
+    .filter(g => g.itens.length);
+
+  const sel = 'border border-neutral-300 rounded p-1.5 text-xs font-medium outline-none focus:ring-1 focus:ring-red-600 bg-white';
+  return `
+    <div class="glass-card rounded-xl border border-neutral-200 p-4 space-y-3">
+      <div class="flex flex-wrap justify-between items-start gap-3">
+        <div>
+          <h2 class="text-lg font-black text-neutral-900">Projetos</h2>
+          <p class="text-xs text-neutral-500">Cada projeto tem uma página com cronograma, atividades, equipe, orçamento e indicadores.</p>
+        </div>
+        ${pode('projetos.inserir') ? '<button type="button" onclick="abrirModalNovoProjeto()" class="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">+ Novo projeto</button>' : ''}
+      </div>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="text-[11px] font-bold uppercase text-neutral-600">Plano<br>
+          <select class="${sel} mt-1" onchange="pjFiltrar('plano', this.value)">
+            <option value="todos">Todos os planos</option>
+            ${planos.map(pl => `<option value="${pjAttr(pl.id)}" ${pjFiltro.plano === pl.id ? 'selected' : ''}>${escaparHtml(pl.nome)}</option>`).join('')}
+            ${projetos.some(p => !p.planoId) ? `<option value="sem" ${pjFiltro.plano === 'sem' ? 'selected' : ''}>Sem plano</option>` : ''}
+          </select></label>
+        <label class="text-[11px] font-bold uppercase text-neutral-600">Situação<br>
+          <select class="${sel} mt-1" onchange="pjFiltrar('situacao', this.value)">
+            <option value="ativos" ${pjFiltro.situacao === 'ativos' ? 'selected' : ''}>Ativos</option>
+            <option value="encerrados" ${pjFiltro.situacao === 'encerrados' ? 'selected' : ''}>Suspensos e encerrados</option>
+            <option value="todos" ${pjFiltro.situacao === 'todos' ? 'selected' : ''}>Todos</option>
+          </select></label>
+        <label class="text-[11px] font-bold uppercase text-neutral-600 flex-1 min-w-[12rem]">Buscar<br>
+          <input id="pjBusca" type="search" value="${pjAttr(pjFiltro.busca)}" oninput="pjBuscar(this.value)" placeholder="Nome do projeto" class="${sel} mt-1 w-full"></label>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      ${tile('Projetos', visiveis.length, 'no filtro escolhido', '#18181b')}
+      ${tile('No prazo', conta('no_prazo'), 'previsão dentro do fim', REL_COR.bom)}
+      ${tile('Em risco', conta('risco'), 'atrasos ou folga curta', REL_COR.alerta)}
+      ${tile('Estourados', conta('estourado'), 'previsão depois do fim', REL_COR.critico)}
+      ${tile('Sem datas', conta('sem_datas'), 'defina início e fim', '#a1a1aa')}
+    </div>
+
+    ${grupos.map(g => `
+      <section class="space-y-3">
+        <div class="flex items-end justify-between gap-2 border-b-2 border-neutral-900 pb-1">
+          <h3 class="text-base font-black uppercase tracking-wide text-neutral-900">${escaparHtml(g.nome)}</h3>
+          ${g.tipo ? `<span class="text-[11px] font-bold text-neutral-500">Plano ${PJ_TIPOS_PLANO[g.tipo]} · ${g.itens.length} projeto(s)</span>` : ''}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>
+      </section>`).join('') || '<p class="text-xs text-neutral-400 py-6 text-center">Nenhum projeto no filtro escolhido.</p>'}`;
+}
+
+function pjHtmlCartao(p, r) {
+  const c = r.c;
+  const pct = r.total ? Math.round((r.concluidas / r.total) * 100) : 0;
+  const pctOrc = r.orcado > 0 ? Math.round((r.gasto / r.orcado) * 100) : null;
+  const datas = c.ini || c.fim
+    ? `${pjData(c.ini)} → ${pjData(c.fim)}`
+    : `<span class="text-amber-700 font-bold">Defina as datas</span>${c.sugerido.fim ? ` <span class="text-neutral-400">(atividades: ${pjData(c.sugerido.inicio)} → ${pjData(c.sugerido.fim)})</span>` : ''}`;
+  return `
+    <button type="button" onclick="pjAbrirProjeto('${p.id}')" class="text-left bg-white rounded-xl border border-neutral-200 hover:border-neutral-900 hover:shadow-md transition p-4 space-y-2.5 min-w-0">
+      <div class="flex justify-between items-start gap-2">
+        <h4 class="text-sm font-black text-neutral-900 break-words min-w-0">${escaparHtml(p.nome)}</h4>
+        ${pjSeloHtml(c.selo)}
+      </div>
+      <p class="text-[11px] text-neutral-600">${datas}</p>
+      <div>
+        <div class="flex justify-between text-[10px] font-bold text-neutral-600 mb-1"><span>Atividades concluídas</span><span>${r.concluidas}/${r.total} (${pct}%)</span></div>
+        <div class="h-1.5 rounded bg-neutral-100 overflow-hidden"><div class="h-full bg-neutral-900" style="width:${pct}%"></div></div>
+      </div>
+      ${pctOrc != null ? `<div>
+        <div class="flex justify-between text-[10px] font-bold text-neutral-600 mb-1"><span>Orçamento consumido</span><span>${formatarMoeda(r.gasto)} de ${formatarMoeda(r.orcado)} (${pctOrc}%)</span></div>
+        <div class="h-1.5 rounded bg-neutral-100 overflow-hidden"><div class="h-full ${pctOrc > 100 ? 'bg-red-600' : 'bg-neutral-500'}" style="width:${Math.min(100, pctOrc)}%"></div></div>
+      </div>` : ''}
+      <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-neutral-600">
+        <span>${c.abertas.length} em aberto</span>
+        ${c.atrasadas.length ? `<span class="font-bold text-red-700">▲ ${c.atrasadas.length} atrasada(s)</span>` : ''}
+        ${r.emProducao.length ? `<span class="font-bold text-red-700">● ${r.emProducao.map(t => escaparHtml(nomeUsuario(t.colaboradorId))).join(', ')} em produção</span>` : ''}
+      </div>
+    </button>`;
+}
+
+// ---------------------------------------------------------------------------
+// Página do projeto
+// ---------------------------------------------------------------------------
+function pjHtmlPagina(p) {
+  const r = pjResumo(p);
+  const c = r.c;
+  const plano = planos.find(pl => pl.id === p.planoId);
+  const verHoras = pode('atividades.ver_horas_previstas');
+  const verFinanceiro = p.pilares.some(x => x.orcado !== undefined) && podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver');
+  const horasFeitas = c.doProj.reduce((s, t) => s + Number(t.tempo_gasto || 0), 0);
+  const horasPrevistas = c.doProj.reduce((s, t) => s + Number(t.tempo_estimado || 0), 0);
+  const pessoas = new Set([...c.doProj.map(t => t.colaboradorId), ...horasPorExecutor(c.doProj).keys()]);
+  const secoes = [['pj-sec-cronograma', 'Cronograma'], ['pj-sec-atividades', 'Atividades'], ['pj-sec-equipe', 'Equipe'],
+    ...(verFinanceiro ? [['pj-sec-orcamento', 'Orçamento e despesas']] : []), ['pj-sec-kpis', 'Indicadores'], ['pj-sec-docs', 'Documentos']];
+  const tile = (rotulo, valor, detalhe, cor = null) => `
+    <div class="bg-white rounded-xl border border-neutral-200 p-3 ${cor ? 'border-l-4' : ''}" ${cor ? `style="border-left-color:${cor}"` : ''}>
+      <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
+      <p class="text-xl font-black text-neutral-900 leading-tight mt-1">${valor}</p>
+      <p class="text-[10px] text-neutral-500">${detalhe}</p>
+    </div>`;
+
+  return `
+    <button type="button" onclick="pjVoltarLista()" class="text-xs font-bold text-neutral-600 hover:text-red-600">← Todos os projetos</button>
+
+    <div class="glass-card rounded-xl border border-neutral-200 p-4 space-y-3">
+      <div class="flex flex-wrap justify-between items-start gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${plano ? `${escaparHtml(plano.nome)} · Plano ${PJ_TIPOS_PLANO[plano.tipo]}` : 'Sem plano'} · ${PJ_SITUACOES[p.situacao] || 'Ativo'}</p>
+          <h2 class="text-xl font-black text-neutral-900 break-words">${escaparHtml(p.nome)}</h2>
+          <p class="text-xs text-neutral-600 mt-0.5">
+            ${c.ini || c.fim ? `Início <strong class="text-neutral-900">${pjData(c.ini)}</strong> · Fim <strong class="text-neutral-900">${pjData(c.fim)}</strong>` : '<strong class="text-amber-700">Datas do projeto não definidas.</strong>'}
+            ${c.previsao && c.selo !== 'concluido' ? ` · Previsão de término <strong class="${c.fim && c.previsao > c.fim ? 'text-red-700' : 'text-neutral-900'}">${pjData(c.previsao)}</strong>` : ''}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          ${pjSeloHtml(c.selo, true)}
+          ${pode('projetos.alterar') ? `<button type="button" onclick="pjAbrirEdicao('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Editar plano e datas</button>` : ''}
+        </div>
+      </div>
+      ${c.motivos.length ? `<ul class="text-[11px] text-neutral-700 space-y-0.5">${c.motivos.map(m => `<li>• ${escaparHtml(m)}</li>`).join('')}</ul>` : ''}
+      ${!c.fim && c.sugerido.fim ? `<p class="text-[11px] text-neutral-500">Pelas atividades, o projeto vai de ${pjData(c.sugerido.inicio)} a ${pjData(c.sugerido.fim)}.${pode('projetos.alterar') ? ' Use "Editar plano e datas" para definir o cronograma.' : ''}</p>` : ''}
+      <nav class="flex flex-wrap gap-1.5 pt-2 border-t border-neutral-100" aria-label="Seções do projeto">
+        ${secoes.map(([id, rot]) => `<button type="button" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})" class="px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[11px] font-bold text-neutral-700">${rot}</button>`).join('')}
+      </nav>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      ${tile('Atividades', `${c.abertas.length}<span class="text-sm text-neutral-400"> em aberto</span>`, `${r.concluidas} de ${r.total} concluída(s)`)}
+      ${tile('Atrasadas', c.atrasadas.length, c.atrasadas.length ? 'término previsto vencido' : 'nenhum atraso', c.atrasadas.length ? REL_COR.critico : null)}
+      ${tile('Não iniciadas no prazo', c.naoIniciadas.length, 'deveriam ter começado', c.naoIniciadas.length ? REL_COR.alerta : null)}
+      ${tile('Horas', fmtHoras(horasFeitas), verHoras ? `de ${fmtHoras(horasPrevistas)} previstas` : 'trabalhadas no projeto')}
+      ${verFinanceiro ? tile('Orçamento', formatarMoeda(r.gasto), `de ${formatarMoeda(r.orcado)} (${r.orcado ? Math.round((r.gasto / r.orcado) * 100) : 0}%)`, r.gasto > r.orcado ? REL_COR.critico : null) : ''}
+      ${tile('Equipe', pessoas.size, r.emProducao.length ? `${r.emProducao.length} em produção agora` : 'ninguém em produção agora', r.emProducao.length ? '#dc2626' : null)}
+    </div>
+
+    ${pjHtmlCronograma(p, c)}
+    ${pjHtmlAtividades(p, c)}
+    ${pjHtmlEquipe(p, c)}
+    ${verFinanceiro ? pjHtmlOrcamento(p) : ''}
+    <section id="pj-sec-kpis" class="scroll-mt-24 space-y-2">${pjTitulo('Indicadores', 'KPIs do projeto e aferições')}${typeof kpiBlocoProjeto === 'function' ? kpiBlocoProjeto(p) : ''}</section>
+    <section id="pj-sec-docs" class="scroll-mt-24 space-y-2 pb-6">${pjTitulo('Documentos', 'Detalhamento do projeto (PDF)')}${typeof paBlocoProjeto === 'function' ? (paBlocoProjeto(p) || '<p class="text-xs text-neutral-400">Nenhum PDF anexado.</p>') : ''}</section>`;
+}
+
+function pjTitulo(titulo, sub) {
+  return `<div class="flex items-end justify-between gap-2 border-b-2 border-neutral-900 pb-1">
+    <h3 class="text-base font-black uppercase tracking-wide text-neutral-900">${titulo}</h3>
+    <p class="text-[11px] text-neutral-500 text-right">${sub}</p></div>`;
+}
+
+// --- Cronograma (linha do tempo das atividades) ---
+function pjHtmlCronograma(p, c) {
+  const agora = new Date();
+  const inicioDe = t => t.previsaoInicio ? new Date(t.previsaoInicio) : (t.criadoEm ? new Date(t.criadoEm) : terminoEsperado(t));
+  const linhas = [];
+  c.doProj.filter(t => !t.tarefaPaiId).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(t => {
+    linhas.push({ t, sub: false });
+    subsDe(t.id).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(s => linhas.push({ t: s, sub: true }));
+  });
+  if (!linhas.length) {
+    return `<section id="pj-sec-cronograma" class="scroll-mt-24 space-y-2">${pjTitulo('Cronograma', 'Linha do tempo das atividades')}
+      <p class="text-xs text-neutral-400 bg-white rounded-xl border border-neutral-200 p-4">Nenhuma atividade neste projeto ainda.</p></section>`;
+  }
+  const marcos = [c.ini, c.fim, c.previsao, agora, ...linhas.map(l => inicioDe(l.t)), ...linhas.map(l => terminoEsperado(l.t))].filter(Boolean).map(d => d.getTime());
+  const de = pjDia(new Date(Math.min(...marcos))).getTime();
+  const ate = pjFimDoDia(new Date(Math.max(...marcos))).getTime();
+  const span = Math.max(1, ate - de);
+  const pct = ms => Math.max(0, Math.min(100, ((ms - de) / span) * 100));
+
+  // Marcas do eixo: semanas (até ~10 semanas) ou meses
+  const dias = span / 86400000;
+  const marcas = [];
+  if (dias <= 70) {
+    const d = pjDia(new Date(de)); d.setDate(d.getDate() + ((8 - d.getDay()) % 7));
+    for (; d.getTime() <= ate; d.setDate(d.getDate() + 7)) marcas.push({ ms: d.getTime(), rot: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) });
+  } else {
+    const d = new Date(new Date(de).getFullYear(), new Date(de).getMonth() + 1, 1);
+    const passo = dias > 400 ? 2 : 1;
+    for (; d.getTime() <= ate; d.setMonth(d.getMonth() + passo)) marcas.push({ ms: d.getTime(), rot: d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '') });
+  }
+  const riscos = new Set([...c.naoIniciadas, ...c.alemDoFim, ...c.atrasadas].map(t => t.id));
+  const linhaVertical = (ms, cor, titulo, tracejada = false) => `<div class="absolute top-0 bottom-0 ${tracejada ? 'border-l-2 border-dashed' : 'w-0.5'}" style="left:${pct(ms)}%;${tracejada ? `border-color:${cor}` : `background:${cor}`}" title="${titulo}"></div>`;
+  const verticais = () => [
+    c.fim ? linhaVertical(c.fim.getTime(), '#18181b', 'Fim do projeto', true) : '',
+    c.previsao && c.fim && c.previsao > c.fim ? linhaVertical(c.previsao.getTime(), REL_COR.critico, 'Previsão de término', true) : '',
+    linhaVertical(agora.getTime(), '#dc2626', 'Hoje')
+  ].join('');
+
+  const corpo = linhas.map(({ t, sub }) => {
+    const ini = inicioDe(t).getTime(), fim = terminoEsperado(t).getTime();
+    const risco = riscos.has(t.id) && t.status !== 'Concluído';
+    const titulo = `${t.titulo} · ${nomeUsuario(t.colaboradorId)} · ${rotuloStatus(t.status)} · ${pjData(new Date(ini))} a ${pjData(new Date(fim))}`;
+    return `
+      <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,240px)_1fr] gap-1 sm:gap-3 items-center">
+        <div class="min-w-0 text-[11px] ${sub ? 'sm:pl-4' : ''}">
+          <button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left truncate max-w-full block" title="${pjAttr(t.titulo)}">${sub ? '↳ ' : ''}${escaparHtml(t.titulo)}</button>
+          <span class="text-neutral-500">${escaparHtml(nomeUsuario(t.colaboradorId))}${risco ? ' · <strong class="text-red-700">▲ em risco</strong>' : ''}</span>
+        </div>
+        <div class="relative h-5 rounded bg-neutral-100">
+          ${c.ini && c.fim ? `<div class="absolute top-0 bottom-0" style="left:${pct(c.ini.getTime())}%;width:${pct(c.fim.getTime()) - pct(c.ini.getTime())}%;background:rgba(128,128,128,.16)"></div>` : ''}
+          <div class="absolute top-0.5 bottom-0.5 rounded ${risco ? 'ring-2 ring-red-600' : ''}" style="left:${pct(ini)}%;width:${Math.max(0.6, pct(fim) - pct(ini))}%;background:${corStatus(t.status)};opacity:${sub ? 0.75 : 1}" title="${pjAttr(titulo)}"></div>
+          ${verticais()}
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <section id="pj-sec-cronograma" class="scroll-mt-24 space-y-2">
+      ${pjTitulo('Cronograma', 'Linha do tempo das atividades, do início ao término previsto')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3 min-w-0">
+        <div class="flex flex-wrap gap-3 text-[11px] text-neutral-700">
+          ${STATUS_TAREFA.map(s => `<span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm" style="background:${s.cor}"></span>${s.rotulo}</span>`).join('')}
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm" style="background:rgba(128,128,128,.35)"></span>Período do projeto</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-0.5 h-3 bg-red-600"></span>Hoje</span>
+          ${c.fim ? '<span class="inline-flex items-center gap-1.5"><span class="h-3 border-l-2 border-dashed border-neutral-900"></span>Fim do projeto</span>' : ''}
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm ring-2 ring-red-600"></span>Em risco</span>
+        </div>
+        <div class="space-y-1.5 max-h-[560px] overflow-y-auto custom-scrollbar pr-1">${corpo}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,240px)_1fr] gap-1 sm:gap-3">
+          <div class="hidden sm:block"></div>
+          <div class="relative h-4 text-[10px] text-neutral-500">${marcas.map(m => `<span class="absolute -translate-x-1/2 whitespace-nowrap" style="left:${pct(m.ms)}%">${m.rot}</span>`).join('')}</div>
+        </div>
+      </div>
+    </section>`;
+}
+
+// --- Atividades ---
+function pjHtmlAtividades(p, c) {
+  const porStatus = STATUS_TAREFA.map(s => ({ s, n: c.doProj.filter(t => t.status === s.valor).length }));
+  const riscos = new Set([...c.naoIniciadas, ...c.alemDoFim, ...c.atrasadas].map(t => t.id));
+  const verHoras = pode('atividades.ver_horas_previstas');
+  const linha = t => {
+    const tags = [];
+    if (c.atrasadas.includes(t)) tags.push('<span class="text-red-700 font-bold">▲ atrasada</span>');
+    else if (c.naoIniciadas.includes(t)) tags.push('<span class="text-amber-700 font-bold">! não iniciada</span>');
+    if (c.alemDoFim.includes(t)) tags.push('<span class="text-red-700 font-bold">depois do fim</span>');
+    return `
+      <tr class="hover:bg-neutral-50 ${riscos.has(t.id) ? 'bg-red-50/40' : ''}">
+        <td class="py-1.5 pr-2"><button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${t.tarefaPaiId ? '↳ ' : ''}${escaparHtml(t.titulo)}</button>
+          ${tags.length ? `<div class="text-[10px] flex gap-2">${tags.join('')}</div>` : ''}</td>
+        <td class="py-1.5 pr-2 whitespace-nowrap">${escaparHtml(nomeUsuario(t.colaboradorId))}</td>
+        <td class="py-1.5 pr-2">${badgeStatus(t.status)}</td>
+        <td class="py-1.5 pr-2 whitespace-nowrap">${textoTerminoEsperado(t)}</td>
+        <td class="py-1.5 text-right whitespace-nowrap">${t.tarefaPaiId ? fmtHoras(t.tempo_gasto) : (verHoras ? `${fmtHoras(horasParaEstimativa(t))} / ${fmtHoras(t.tempo_estimado)}` : fmtHoras(horasParaEstimativa(t)))}</td>
+      </tr>`;
+  };
+  const ordenar = l => [...l].sort((a, b) => terminoEsperado(a) - terminoEsperado(b));
+  const concluidas = c.doProj.filter(t => t.status === 'Concluído');
+  const tabela = lista => `
+    <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+      <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+        <th class="py-1.5 pr-2">Atividade</th><th class="py-1.5 pr-2">Responsável</th><th class="py-1.5 pr-2">Status</th><th class="py-1.5 pr-2">Término previsto</th><th class="py-1.5 text-right">Horas${verHoras ? ' (feitas / previstas)' : ''}</th></tr></thead>
+      <tbody class="divide-y divide-neutral-100">${ordenar(lista).map(linha).join('')}</tbody></table></div>`;
+  return `
+    <section id="pj-sec-atividades" class="scroll-mt-24 space-y-2">
+      ${pjTitulo('Atividades', 'Em aberto, das mais próximas do término às mais distantes')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div class="flex flex-wrap gap-2 text-[11px]">${porStatus.map(x => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-neutral-100 font-bold text-neutral-800"><span class="w-2 h-2 rounded-full" style="background:${x.s.cor}"></span>${x.s.rotulo} ${x.n}</span>`).join('')}</div>
+          <div class="flex flex-wrap gap-2">
+            ${typeof podeCriarAtividade === 'function' && podeCriarAtividade() ? `<button type="button" onclick="pjNovaAtividade('${p.id}')" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">+ Nova atividade</button>` : ''}
+            <button type="button" onclick="pjAbrirKanban('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Abrir no Kanban</button>
+          </div>
+        </div>
+        ${c.abertas.length ? tabela(c.abertas) : '<p class="text-xs text-neutral-400">Nenhuma atividade em aberto.</p>'}
+        ${concluidas.length ? `<details><summary class="cursor-pointer text-[11px] font-bold text-neutral-600 hover:text-red-600 select-none">Ver concluídas (${concluidas.length})</summary><div class="mt-2">${tabela(concluidas)}</div></details>` : ''}
+      </div>
+    </section>`;
+}
+
+function pjNovaAtividade(projetoId) {
+  abrirModalNovaTarefa();
+  const sel = pjEl('novaTarProjeto');
+  if (sel && [...sel.options].some(o => o.value === projetoId)) { sel.value = projetoId; atualizarPilaresNovaTarefa(); }
+}
+
+function pjAbrirKanban(projetoId) {
+  navegarGestor('kanban_geral');
+  const sel = pjEl('filtroProjetoKanban');
+  if (sel && [...sel.options].some(o => o.value === projetoId)) { sel.value = projetoId; if (typeof kfMudou === 'function') kfMudou(); else renderizarKanbanGeral(); }
+}
+
+// --- Equipe ---
+function pjHtmlEquipe(p, c) {
+  const trabalhadas = horasPorExecutor(c.doProj);
+  const ids = [...new Set([...c.doProj.map(t => t.colaboradorId), ...trabalhadas.keys()])];
+  const cargaPor = new Map(c.carga.map(x => [x.id, x]));
+  const verHoras = pode('atividades.ver_horas_previstas');
+  const linhas = ids.map(id => {
+    const abertas = c.abertas.filter(t => t.colaboradorId === id);
+    const producao = tarefas.find(t => t.colaboradorId === id && t.status === 'Em Produção');
+    const agora = producao
+      ? (producao.projetoId === p.id ? `<span class="font-bold text-red-700">● Em produção: ${escaparHtml(producao.titulo)}</span>` : '<span class="text-neutral-500">Em produção em outro projeto</span>')
+      : (abertas.some(t => t.status === 'Em Pausa') ? '<span class="text-neutral-700">Com atividade em pausa</span>' : '<span class="text-neutral-400">—</span>');
+    const cg = cargaPor.get(id);
+    return { id, h: trabalhadas.get(id) || 0, html: `
+      <tr class="hover:bg-neutral-50">
+        <td class="py-1.5 pr-2 font-bold text-neutral-900 whitespace-nowrap">${escaparHtml(nomeUsuario(id))}</td>
+        <td class="py-1.5 pr-2">${agora}</td>
+        <td class="py-1.5 pr-2 text-right">${abertas.length}</td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${fmtHoras(trabalhadas.get(id) || 0)}</td>
+        ${verHoras ? `<td class="py-1.5 pr-2 text-right whitespace-nowrap">${cg ? fmtHoras(cg.noProjeto) : '—'}</td>
+        <td class="py-1.5 text-right whitespace-nowrap ${cg && c.fim && cg.restante > cg.capacidade ? 'text-red-700 font-bold' : ''}">${cg && cg.terminaria ? pjData(cg.terminaria) : '—'}</td>` : ''}
+      </tr>` };
+  }).sort((a, b) => b.h - a.h).map(x => x.html).join('');
+  return `
+    <section id="pj-sec-equipe" class="scroll-mt-24 space-y-2">
+      ${pjTitulo('Equipe', 'Quem trabalha no projeto e quanto')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4">
+        ${ids.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+          <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+            <th class="py-1.5 pr-2">Pessoa</th><th class="py-1.5 pr-2">Agora</th><th class="py-1.5 pr-2 text-right">Em aberto</th><th class="py-1.5 pr-2 text-right">Horas no projeto</th>
+            ${verHoras ? '<th class="py-1.5 pr-2 text-right">Restante no projeto</th><th class="py-1.5 text-right">Termina tudo em</th>' : ''}</tr></thead>
+          <tbody class="divide-y divide-neutral-100">${linhas}</tbody></table></div>
+          ${verHoras ? `<p class="text-[10px] text-neutral-500 mt-2">"Termina tudo em": dias úteis, a ${PJ_HORAS_DIA}h por dia, para a pessoa concluir as horas que restam em todas as atividades dela${c.fim ? ' com término até o fim deste projeto' : ''}. Em vermelho, quando passa do fim do projeto.</p>` : ''}`
+          : '<p class="text-xs text-neutral-400">Ninguém trabalhando neste projeto ainda.</p>'}
+      </div>
+    </section>`;
+}
+
+// --- Orçamento e despesas ---
+function pjHtmlOrcamento(p) {
+  const linhasPilar = p.pilares.map(pil => {
+    const orcado = Number(pil.orcado || 0), gasto = gastoDoPilar(pil.id), saldo = saldoDoPilar(pil);
+    const aberto = typeof cmpAbertoDoPilar === 'function' ? cmpAbertoDoPilar(pil.id) : 0;
+    const pct = orcado > 0 ? Math.min(100, (gasto / orcado) * 100) : (gasto > 0 ? 100 : 0);
+    return `
+      <tr class="hover:bg-neutral-50">
+        <td class="py-1.5 pr-2 font-bold text-neutral-900">${escaparHtml(pil.nome)}
+          <div class="mt-1 h-1.5 rounded bg-neutral-100 overflow-hidden max-w-[14rem]"><div class="h-full ${saldo < 0 ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${pct}%"></div></div></td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(orcado)}</td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(gasto)}</td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${aberto ? formatarMoeda(aberto) : '—'}</td>
+        <td class="py-1.5 text-right whitespace-nowrap font-bold ${saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatarMoeda(saldo)}</td>
+      </tr>`;
+  }).join('');
+  const verCompras = pode('compras.ver') && typeof cmpCompras !== 'undefined';
+  const compras = verCompras ? cmpCompras.filter(x => x.projetoId === p.id).sort((a, b) => String(b.dataCompra).localeCompare(String(a.dataCompra))) : [];
+  const linhasCompra = compras.map(x => {
+    const r = cmpResumo(x);
+    return `
+      <tr class="hover:bg-neutral-50 cursor-pointer" onclick="cmpDetalhe('${x.id}')">
+        <td class="py-1.5 pr-2 whitespace-nowrap">${formatarData(x.dataCompra)}</td>
+        <td class="py-1.5 pr-2"><span class="font-bold text-neutral-900">${escaparHtml(x.fornecedor)}</span><div class="text-[10px] text-neutral-500 line-clamp-1">${escaparHtml(x.descricao)}</div></td>
+        <td class="py-1.5 pr-2 whitespace-nowrap">${escaparHtml(cmpNomePilar(x.projetoId, x.pilarId))}</td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(r.total)}</td>
+        <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(r.pago)}</td>
+        <td class="py-1.5 text-right">${cmpSeloCompra(r.situacao)}</td>
+      </tr>`;
+  }).join('');
+  const th = 'py-1.5 pr-2';
+  return `
+    <section id="pj-sec-orcamento" class="scroll-mt-24 space-y-2">
+      ${pjTitulo('Orçamento e despesas', 'Pilares do projeto e compras lançadas')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <p class="text-xs font-black uppercase text-neutral-800">Pilares</p>
+          <div class="flex flex-wrap gap-2">
+            ${pode('projetos.inserir') ? `<button type="button" onclick="abrirModalNovoPilar('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">+ Pilar</button>` : ''}
+            ${pode('compras.inserir') && typeof cmpAbrirFormulario === 'function' ? `<button type="button" onclick="pjLancarDespesa('${p.id}')" class="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">+ Lançar despesa</button>` : ''}
+          </div>
+        </div>
+        ${p.pilares.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+          <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+            <th class="${th}">Pilar</th><th class="${th} text-right">Orçado</th><th class="${th} text-right">Gasto</th><th class="${th} text-right">Em aberto (compras)</th><th class="py-1.5 text-right">Saldo</th></tr></thead>
+          <tbody class="divide-y divide-neutral-100">${linhasPilar}</tbody></table></div>` : '<p class="text-xs text-neutral-400">Nenhum pilar cadastrado.</p>'}
+        ${verCompras ? `
+          <div class="pt-2 border-t border-neutral-100">
+            <p class="text-xs font-black uppercase text-neutral-800 mb-2">Compras do projeto <span class="text-neutral-400">(${compras.length})</span></p>
+            ${compras.length ? `<div class="overflow-x-auto custom-scrollbar max-h-80"><table class="w-full text-left text-[11px] text-neutral-700">
+              <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+                <th class="${th}">Data</th><th class="${th}">Fornecedor</th><th class="${th}">Pilar</th><th class="${th} text-right">Total</th><th class="${th} text-right">Pago</th><th class="py-1.5 text-right">Situação</th></tr></thead>
+              <tbody class="divide-y divide-neutral-100">${linhasCompra}</tbody></table></div>` : '<p class="text-xs text-neutral-400">Nenhuma compra lançada neste projeto.</p>'}
+          </div>` : ''}
+      </div>
+    </section>`;
+}
+
+function pjLancarDespesa(projetoId) {
+  cmpAbrirFormulario();
+  const sel = pjEl('cmpProjeto');
+  if (sel && [...sel.options].some(o => o.value === projetoId)) { sel.value = projetoId; cmpFormPilares(); }
+}
+
+// ---------------------------------------------------------------------------
+// Edição de plano, datas e situação
+// ---------------------------------------------------------------------------
+function pjAbrirEdicao(id) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const p = projetos.find(x => x.id === id);
+  if (!p) return;
+  const sel = 'w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600 bg-white';
+  let modal = pjEl('modalPjEdicao');
+  if (!modal) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="modalPjEdicao" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4"></div>');
+    modal = pjEl('modalPjEdicao');
+  }
+  const sugerido = periodoProjeto(p.id);
+  modal.innerHTML = `
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border-t-4 border-red-600 max-h-[92vh] overflow-y-auto">
+      <h3 class="text-base font-black text-neutral-900">Plano e cronograma</h3>
+      <p class="text-xs text-neutral-500 mb-4 break-words">${escaparHtml(p.nome)}</p>
+      <form onsubmit="pjSalvarEdicao(event, '${p.id}')" class="space-y-3">
+        <div><label for="pjEdPlano" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Plano</label>
+          <select id="pjEdPlano" class="${sel}"><option value="">Sem plano</option>
+            ${planos.map(pl => `<option value="${pjAttr(pl.id)}" ${p.planoId === pl.id ? 'selected' : ''}>${escaparHtml(pl.nome)} (${PJ_TIPOS_PLANO[pl.tipo]})</option>`).join('')}</select></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label for="pjEdInicio" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Início</label>
+            <input id="pjEdInicio" type="date" value="${pjAttr(p.dataInicio || '')}" class="${sel}"></div>
+          <div><label for="pjEdFim" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Fim</label>
+            <input id="pjEdFim" type="date" value="${pjAttr(p.dataFim || '')}" class="${sel}"></div>
+        </div>
+        ${sugerido.fim ? `<p class="text-[11px] text-neutral-500">Pelas atividades: ${pjData(sugerido.inicio)} a ${pjData(sugerido.fim)}. <button type="button" class="font-bold text-red-700 hover:underline" onclick="pjEl('pjEdInicio').value='${sugerido.inicio ? dataLocalISO(sugerido.inicio) : ''}';pjEl('pjEdFim').value='${dataLocalISO(sugerido.fim)}'">Usar estas datas</button></p>` : ''}
+        <div><label for="pjEdSituacao" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Situação</label>
+          <select id="pjEdSituacao" class="${sel}">${Object.entries(PJ_SITUACOES).map(([v, r]) => `<option value="${v}" ${p.situacao === v ? 'selected' : ''}>${r}</option>`).join('')}</select>
+          <p class="text-[10px] text-neutral-500 mt-1">Suspensos e encerrados saem da lista padrão (filtro "Ativos"), mas o histórico continua.</p></div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-neutral-100">
+          <button type="button" onclick="pjEl('modalPjEdicao').classList.add('hidden')" class="px-3 py-1.5 border rounded text-xs font-bold">Cancelar</button>
+          <button type="submit" class="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">Salvar</button>
+        </div>
+      </form>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+
+async function pjSalvarEdicao(e, id) {
+  e.preventDefault();
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const inicio = pjEl('pjEdInicio').value || null, fim = pjEl('pjEdFim').value || null;
+  if (inicio && fim && fim < inicio) { notificar('O fim do projeto não pode ser antes do início.', 'erro'); return; }
+  await comBotaoOcupado(e, async () => {
+    const { data, error } = await clienteSupabase.from('projetos')
+      .update({ plano_id: pjEl('pjEdPlano').value || null, data_inicio: inicio, data_fim: fim, situacao: pjEl('pjEdSituacao').value })
+      .eq('id', id).select('id');
+    if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+    pjEl('modalPjEdicao').classList.add('hidden');
+    notificar('Plano e cronograma do projeto atualizados.');
+    await recarregarDados();
+    pjRenderizar();
+  });
+}
