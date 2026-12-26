@@ -165,6 +165,10 @@
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
           <span class="menu-rotulo">Minhas atividades</span>
         </button>
+        <button onclick="navegarGestor('projetos')" id="btnGestorProjetos" data-aba title="Projetos" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 14h8"/></svg></span>
+          <span class="menu-rotulo">Projetos</span>
+        </button>
         <button onclick="navegarGestor('budget')" id="btnGestorBudget" data-aba title="Orçamento & Budget" class="hidden menu-item">
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><circle cx="16" cy="13" r="1.4"/></svg></span>
           <span class="menu-rotulo">Orçamento & Budget</span>
@@ -556,6 +560,8 @@
         <section id="gestor-secao-campanhas" class="hidden space-y-4"></section>
         <!-- Pedidos de Arte e Vídeo (pedidos-criacao.js) -->
         <section id="gestor-secao-pedidos" class="hidden space-y-4"></section>
+        <!-- Projetos: lista por plano e página de cada projeto (projetos-pagina.js) -->
+        <section id="gestor-secao-projetos" class="hidden space-y-4"></section>
         <section id="gestor-secao-aovivo" class="hidden space-y-4"></section>
 
       </div>
@@ -724,6 +730,20 @@
         <div>
           <label for="novoProjetoNome" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Nome do projeto *</label>
           <input type="text" id="novoProjetoNome" maxlength="200" placeholder="Ex: Campanha Dia do Mecânico" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="novoProjetoPlano" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Plano</label>
+            <select id="novoProjetoPlano" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600 bg-white"></select>
+          </div>
+          <div>
+            <label for="novoProjetoInicio" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Início</label>
+            <input type="date" id="novoProjetoInicio" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600">
+          </div>
+          <div>
+            <label for="novoProjetoFim" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Fim</label>
+            <input type="date" id="novoProjetoFim" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600">
+          </div>
         </div>
         <div>
           <p class="text-xs font-bold uppercase text-neutral-700 mb-1">Detalhamento do projeto (PDF) <span class="normal-case font-semibold text-neutral-400">— opcional</span></p>
@@ -1028,6 +1048,8 @@
       if (typeof cpCarregar === 'function') await cpCarregar();
       // Pedidos de Arte e Vídeo (formulário de criação) — pedidos-criacao.js
       if (typeof pcrCarregar === 'function') await pcrCarregar();
+      // Planos (Estratégico, Mídias Digitais) — projetos-pagina.js
+      if (typeof pjCarregarPlanos === 'function') await pjCarregarPlanos();
 
       usuarios = linhasUsuarios.map(u => ({
         ...u,
@@ -1040,6 +1062,11 @@
       projetos = linhasProjetos.map(p => ({
         id: p.id,
         nome: p.nome,
+        // Plano e cronograma (projetos-pagina.js)
+        planoId: p.plano_id || null,
+        dataInicio: p.data_inicio || null,
+        dataFim: p.data_fim || null,
+        situacao: p.situacao || 'ativo',
         // PDF de detalhamento do projeto (projetos-arquivos.js)
         arquivo: p.arquivo_path ? {
           path: p.arquivo_path,
@@ -1304,7 +1331,8 @@
     const ABAS_MENU = {
       dashboard: 'btnColabDash', budget: 'btnGestorBudget', compras: 'btnGestorCompras', pilares: 'btnGestorPil',
       kanban_geral: 'btnGestorKanban', meu_desempenho: 'btnColabAoVivo', aovivo: 'btnGestorAoVivo',
-      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas', pedidos: 'btnGestorPedidos'
+      relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas', pedidos: 'btnGestorPedidos',
+      projetos: 'btnGestorProjetos'
     };
     function abaPermitida(aba) {
       switch (aba) {
@@ -1314,6 +1342,7 @@
         case 'budget': return pode('orcamento.ver');
         case 'compras': return pode('compras.ver');
         case 'pilares': return pode('projetos.ver');
+        case 'projetos': return pode('projetos.ver');
         case 'aovivo': return pode('painel_aovivo.ver');
         case 'relatorios': return pode('relatorios.ver');
         case 'campanhas': return pode('campanhas.ver');
@@ -1352,13 +1381,14 @@
       }
       atualizarTodaAplicacao();
       if (location.hash === '#tv' && pode('painel_tv.ver')) tvAbrir(false); // link direto para o modo TV
+      if (location.hash.startsWith('#projeto/') && abaPermitida('projetos')) navegarGestor('projetos'); // link direto para um projeto
     }
 
     // Esconde todas as telas e desmarca os botões do menu
     function resetarTelas() {
       ['colab-tela-dashboard', 'colab-tela-kanban', 'colab-tela-aovivo', 'container-colaborador', 'container-gestao-diretoria',
         'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras',
-        'gestor-secao-campanhas', 'gestor-secao-pedidos']
+        'gestor-secao-campanhas', 'gestor-secao-pedidos', 'gestor-secao-projetos']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
       document.querySelectorAll('#nav-principal button[data-aba]').forEach(b => {
         b.classList.remove('bg-red-600', 'text-white');
@@ -1432,6 +1462,9 @@
       } else if (aba === 'pedidos') {
         mostrar('gestor-secao-pedidos');
         pcrAbrir(); // pedidos-criacao.js
+      } else if (aba === 'projetos') {
+        mostrar('gestor-secao-projetos');
+        pjAbrir(); // projetos-pagina.js
       }
       if (typeof lyTransicao === 'function') lyTransicao(aba); // layout.js: transição entre as telas
     }
@@ -3234,6 +3267,12 @@
     function abrirModalNovoProjeto() {
       if (!usuarioPodeGerir('projetos.inserir')) return;
       document.getElementById('novoProjetoNome').value = "";
+      document.getElementById('novoProjetoInicio').value = '';
+      document.getElementById('novoProjetoFim').value = '';
+      const selPlano = document.getElementById('novoProjetoPlano');
+      const listaPlanos = typeof planos !== 'undefined' ? planos : [];
+      selPlano.innerHTML = '<option value="">Sem plano</option>' + listaPlanos.map(pl => `<option value="${pl.id}">${escaparHtml(pl.nome)}</option>`).join('');
+      if (listaPlanos.length) selPlano.value = listaPlanos[0].id;
       kpiGarantirModais(); // lista de unidades sugeridas
       document.getElementById('novoProjetoKpis').innerHTML = '';
       kpiAdicionarLinha('novoProjetoKpis');
@@ -3249,6 +3288,15 @@
       const nome = document.getElementById('novoProjetoNome').value.trim();
       const { itens: kpisNovos, erro } = kpiColetarLinhas('novoProjetoKpis');
       if (erro) { notificar(erro, 'erro'); return; }
+      const cronograma = {
+        plano_id: document.getElementById('novoProjetoPlano').value || null,
+        data_inicio: document.getElementById('novoProjetoInicio').value || null,
+        data_fim: document.getElementById('novoProjetoFim').value || null
+      };
+      if (cronograma.data_inicio && cronograma.data_fim && cronograma.data_fim < cronograma.data_inicio) {
+        notificar('O fim do projeto não pode ser antes do início.', 'erro');
+        return;
+      }
       await comBotaoOcupado(e, async () => {
         // Projeto + KPIs numa única transação
         const arquivo = paArquivoNovoProjeto();
@@ -3256,6 +3304,11 @@
         if (error) {
           notificar(error.code === '23505' ? 'Já existe um projeto com esse nome.' : `Não foi possível criar o projeto: ${mensagemErro(error)}`, 'erro');
           return;
+        }
+        // Plano e datas (projetos-pagina.js); o projeto já existe, então uma falha aqui só gera aviso
+        if (projetoId && (cronograma.plano_id || cronograma.data_inicio || cronograma.data_fim)) {
+          const { error: erroCrono } = await clienteSupabase.from('projetos').update(cronograma).eq('id', projetoId);
+          if (erroCrono) notificar(`O projeto foi criado, mas o plano e as datas não foram gravados: ${mensagemErro(erroCrono)}`, 'erro');
         }
         let avisoArquivo = '';
         if (arquivo && projetoId) {
@@ -3318,7 +3371,7 @@
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
   <script src="compras.js?v=2026122407"></script>
-  <script src="tempo-real.js?v=2026122407"></script>
+  <script src="tempo-real.js?v=2026122601"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2026122407"></script>
   <script src="trade-formulario.js?v=2026122407"></script>
@@ -3326,6 +3379,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2026122407"></script>
+  <script src="projetos-pagina.js?v=2026122601"></script>
   <script src="layout.js?v=2026122407"></script>
 </body>
 </html>
