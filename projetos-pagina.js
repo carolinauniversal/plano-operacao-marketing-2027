@@ -266,6 +266,7 @@ function pjHtmlLista() {
       ${tile('Estourados', conta('estourado'), 'previsão depois do fim', REL_COR.critico)}
       ${tile('Sem datas', conta('sem_datas'), 'defina início e fim', '#a1a1aa')}
     </div>
+    ${pjHtmlPontosAtencao(visiveis)}
 
     ${grupos.map(g => `
       <section class="space-y-3">
@@ -277,6 +278,34 @@ function pjHtmlLista() {
         ${g.itens.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>`
           : `<p class="text-xs text-neutral-400">Nenhum ${g.tipo === 'digital' ? 'programa' : 'projeto'} ainda. Use "Abrir plano" para cadastrar.</p>`}
       </section>`).join('') || '<p class="text-xs text-neutral-400 py-6 text-center">Nenhum projeto no filtro escolhido.</p>'}`;
+}
+
+// Atrasadas e entregas dos próximos 7 dias nos projetos da lista (antes ficava em Orçamento & Budget)
+function pjHtmlPontosAtencao(lista) {
+  const ids = new Set(lista.map(p => p.id));
+  const agora = new Date(), limite = pjFimDoDia(new Date(Date.now() + 7 * 86400000));
+  const itens = tarefas.filter(t => ids.has(t.projetoId) && t.status !== 'Concluído' && terminoEsperado(t) <= limite)
+    .sort((a, b) => terminoEsperado(a) - terminoEsperado(b));
+  if (!itens.length) return '';
+  const atrasadas = itens.filter(t => terminoEsperado(t) < agora).length;
+  const nomeProj = id => (projetos.find(p => p.id === id) || {}).nome || '';
+  const max = 12;
+  return `
+    <details class="bg-white rounded-xl border border-neutral-200 p-4" ${atrasadas ? 'open' : ''}>
+      <summary class="cursor-pointer select-none flex flex-wrap justify-between items-center gap-2">
+        <span class="text-sm font-black text-neutral-900">Pontos de atenção</span>
+        <span class="text-[11px] text-neutral-600"><strong class="${atrasadas ? 'text-red-700' : 'text-neutral-900'}">${atrasadas} atrasada(s)</strong> · ${itens.length - atrasadas} vencendo em até 7 dias</span>
+      </summary>
+      <ul class="mt-3 divide-y divide-neutral-100 text-[11px]">${itens.slice(0, max).map(t => {
+        const atrasada = terminoEsperado(t) < agora;
+        return `<li class="py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span class="min-w-0"><button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${escaparHtml(t.titulo)}</button>
+            <span class="text-neutral-500"> · ${escaparHtml(nomeProj(t.projetoId))} · ${escaparHtml(nomeUsuario(t.colaboradorId))}</span></span>
+          <span class="flex items-center gap-2 whitespace-nowrap">${badgeStatus(t.status)}<strong class="${atrasada ? 'text-red-700' : 'text-neutral-800'}">${atrasada ? '▲ ' : ''}${textoTerminoEsperado(t)}</strong></span>
+        </li>`;
+      }).join('')}</ul>
+      ${itens.length > max ? `<p class="text-[10px] text-neutral-500 mt-2">E mais ${itens.length - max}. Abra o projeto ou o Kanban para ver todas.</p>` : ''}
+    </details>`;
 }
 
 function pjHtmlCartao(p, r) {
@@ -372,7 +401,9 @@ function pjHtmlPagina(p) {
     ${pjHtmlEquipe(p, c)}
     ${verFinanceiro ? pjHtmlOrcamento(p) : ''}
     <section id="pj-sec-kpis" class="scroll-mt-24 space-y-2">${pjTitulo('Indicadores', 'KPIs do projeto e aferições')}${typeof kpiBlocoProjeto === 'function' ? kpiBlocoProjeto(p) : ''}</section>
-    <section id="pj-sec-docs" class="scroll-mt-24 space-y-2 pb-6">${pjTitulo('Documentos', 'Detalhamento do projeto (PDF)')}${typeof paBlocoProjeto === 'function' ? (paBlocoProjeto(p) || '<p class="text-xs text-neutral-400">Nenhum PDF anexado.</p>') : ''}</section>`;
+    <section id="pj-sec-docs" class="scroll-mt-24 space-y-2 pb-6">${pjTitulo('Documentos', 'Detalhamento do projeto (PDF)')}${typeof paBlocoProjeto === 'function' ? (paBlocoProjeto(p) || '<p class="text-xs text-neutral-400">Nenhum PDF anexado.</p>') : ''}
+      ${pode('projetos.excluir') ? `<div class="pt-4 text-right"><button type="button" onclick="pjExcluirProjeto('${p.id}')" class="text-[11px] font-bold text-red-700 hover:underline">Excluir ${plano && plano.tipo === 'digital' ? 'programa' : 'projeto'}…</button>
+        <p class="text-[10px] text-neutral-500">Só é possível excluir sem atividades, gastos ou realocações. Para tirar do ar mantendo o histórico, use a situação "Encerrado".</p></div>` : ''}</section>`;
 }
 
 function pjTitulo(titulo, sub) {
@@ -502,6 +533,12 @@ function pjHtmlAtividades(p, c) {
         ${concluidas.length ? `<details><summary class="cursor-pointer text-[11px] font-bold text-neutral-600 hover:text-red-600 select-none">Ver concluídas (${concluidas.length})</summary><div class="mt-2">${tabela(concluidas)}</div></details>` : ''}
       </div>
     </section>`;
+}
+
+async function pjExcluirProjeto(id) {
+  await excluirProjeto(id); // index.html: confere vínculos e confirma
+  if (!projetos.some(p => p.id === id)) pjVoltarLista();
+  else pjRenderizar();
 }
 
 function pjNovaAtividade(projetoId) {
@@ -641,7 +678,8 @@ function pjHtmlOrcamento(p) {
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(orcado)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(gasto)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${aberto ? formatarMoeda(aberto) : '—'}</td>
-        <td class="py-1.5 text-right whitespace-nowrap font-bold ${saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatarMoeda(saldo)}</td>
+        <td class="py-1.5 text-right whitespace-nowrap font-bold ${saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatarMoeda(saldo)}
+          ${pode('projetos.excluir') ? `<button type="button" onclick="excluirPilar('${p.id}', '${pil.id}').then(pjRenderizar)" class="ml-2 text-[10px] font-bold text-red-700 hover:underline" title="Excluir pilar">Excluir</button>` : ''}</td>
       </tr>`;
   }).join('');
   const verCompras = pode('compras.ver') && typeof cmpCompras !== 'undefined';
