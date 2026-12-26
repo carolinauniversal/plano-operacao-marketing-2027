@@ -27,7 +27,7 @@ const REL_ASSERT_TOL = 20; // % de desvio aceito para considerar a estimativa pr
 const relEstado = {
   montado: false,
   periodo: 'ano', inicioCustom: '', fimCustom: '',
-  projeto: 'todos', pessoa: 'todos',
+  plano: 'todos', projeto: 'todos', pessoa: 'todos',
   anotacoes: null, anotacoesErro: null, carregandoAnotacoes: false,
   graficos: {}, tabelas: {}
 };
@@ -75,7 +75,10 @@ function relIntervalo() {
       const datas = [
         ...gastos.map(g => relData(g.data)),
         ...tarefas.map(t => relData(t.criadoEm)),
-        ...sessoes.map(s => relData(s.inicio))
+        ...sessoes.map(s => relData(s.inicio)),
+        ...(typeof cpCampanhas !== 'undefined' ? cpCampanhas.map(c => relData(c.criado_em)) : []),
+        ...(typeof pcrPedidos !== 'undefined' ? pcrPedidos.map(p => relData(p.criado_em)) : []),
+        ...(typeof cmpParcelas !== 'undefined' ? cmpParcelas.map(p => relData(p.vencimento)) : [])
       ].filter(Boolean);
       ini = datas.length ? new Date(Math.min(...datas)) : new Date(hoje.getFullYear(), 0, 1);
       ini.setHours(0, 0, 0, 0);
@@ -315,6 +318,9 @@ function relMontar() {
           <label class="text-[11px] font-bold uppercase text-neutral-600">De<br><input type="date" id="rel-f-ini" class="${sel} mt-1" onchange="relAoFiltrar()"></label>
           <label class="text-[11px] font-bold uppercase text-neutral-600">Até<br><input type="date" id="rel-f-fim" class="${sel} mt-1" onchange="relAoFiltrar()"></label>
         </span>
+        <label class="text-[11px] font-bold uppercase text-neutral-600">Plano<br>
+          <select id="rel-f-plano" class="${sel} mt-1" onchange="relEstado.plano = this.value; relEstado.projeto = 'todos'; relPreencherFiltros(); relAoFiltrar()"></select>
+        </label>
         <label class="text-[11px] font-bold uppercase text-neutral-600">Projeto<br>
           <select id="rel-f-projeto" class="${sel} mt-1" onchange="relAoFiltrar()"></select>
         </label>
@@ -324,7 +330,10 @@ function relMontar() {
         <p class="text-[10px] text-neutral-400 max-w-xs">O filtro de pessoa vale para atividades, horas e qualidade. Os números financeiros consideram período e projeto.</p>
       </div>
       <nav class="flex flex-wrap gap-1.5 pt-2 border-t border-neutral-100 rel-nao-imprimir" aria-label="Seções do relatório">
-        ${[['executivo', 'Visão executiva'], ['kpis', 'KPIs dos projetos'], ['financeiro', 'Financeiro'], ['atividades', 'Atividades e prazos'], ['jobs', 'Jobs e subatividades'], ['assertividade', 'Assertividade'], ['equipe', 'Equipe e horas'], ['qualidade', 'Qualidade e fluxo']]
+        ${[['executivo', 'Visão executiva'], ['portfolio', 'Portfólio e cronograma'], ['kpis', 'KPIs dos projetos'], ['financeiro', 'Financeiro'],
+          ['atividades', 'Atividades e prazos'], ['jobs', 'Jobs e subatividades'], ['equipe', 'Equipe e horas'], ['assertividade', 'Assertividade'], ['qualidade', 'Qualidade e fluxo'],
+          ...(pode('campanhas.ver') ? [['trade', 'Trade Marketing']] : []), ...(pode('pedidos_criacao.ver') ? [['criacao', 'Arte e vídeo']] : []),
+          ...(planos.some(pl => pl.tipo === 'digital') ? [['digital', 'Conteúdo digital']] : [])]
           .map(([id, r]) => `<button type="button" onclick="document.getElementById('rel-sec-${id}').scrollIntoView({behavior:'smooth'})" class="px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[11px] font-bold text-neutral-700">${r}</button>`).join('')}
       </nav>
     </div>
@@ -334,9 +343,14 @@ function relMontar() {
         <h3 class="text-base font-black uppercase tracking-wide text-neutral-900">Visão executiva</h3>
         <p class="text-[11px] text-neutral-500">Os números-chave do período, num só lugar.</p>
       </div>
-      <div id="rel-kpis" class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3"></div>
+      <div id="rel-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
       <div id="rel-destaques" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
     </section>
+
+    ${relSecao('portfolio', 'Portfólio e cronograma', 'Situação de cada projeto: datas planejadas, previsão de término e avanço.',
+      relCard('p-semaforo', 'Situação dos projetos', 'Selo do cronograma (no prazo, em risco, estourado), previsão de término, avanço das atividades e do orçamento.', { grafico: false, largura: 'lg:col-span-2' }) +
+      relCard('a-cronograma', 'Cronograma dos projetos', 'Período planejado de cada projeto (início e fim definidos na página do projeto). Em cinza, a previsão pelas atividades quando passa do fim.', { altura: 240, largura: 'lg:col-span-2' })
+    )}
 
     ${relSecao('kpis', 'KPIs dos projetos', 'Como cada projeto está em relação às próprias metas.',
       relCard('k-saude', 'Situação dos KPIs por projeto', 'Quantos KPIs de cada projeto estão na meta, perto dela ou abaixo (última aferição até o fim do período).', { altura: 240 }) +
@@ -360,12 +374,12 @@ function relMontar() {
       relCard('f-fornecedores', 'Gastos por fornecedor', 'Os fornecedores com maior volume no período.', { altura: 300 }) +
       relCard('f-pagamento', 'Gastos por forma de pagamento', 'Como os pagamentos do período foram feitos.', { altura: 200 }) +
       relCard('f-projeto-mes', 'Gastos por projeto ao longo do tempo', 'Composição mensal dos gastos entre os projetos.') +
+      (pode('compras.ver') ? relCard('f-caixa', 'Fluxo de caixa das compras', 'Parcelas pagas e a pagar em cada mês do período (compras parceladas, recorrentes e à vista).', { altura: 260, largura: 'lg:col-span-2' }) : '') +
       relCard('f-realocacoes', 'Realocações de orçamento por pilar', 'Valores recebidos (+) e cedidos (−) por pilar no período.', { altura: 260, largura: 'lg:col-span-2' }) +
       relCard('f-lancamentos', 'Lançamentos do período', 'Todos os lançamentos, para conferência e auditoria.', { grafico: false, largura: 'lg:col-span-2' })
     )}
 
     ${relSecao('atividades', 'Atividades e prazos', 'Andamento, fluxo de entregas, prazos e estimativas.',
-      relCard('a-cronograma', 'Cronograma dos projetos', 'Do início previsto da primeira atividade ao término previsto da última. Considera todas as atividades do projeto, sem os filtros de período e pessoa.', { altura: 240, largura: 'lg:col-span-2' }) +
       relCard('a-status', 'Situação atual por projeto', 'Quantidade de atividades em cada etapa, hoje.', { altura: 260 }) +
       relCard('a-fluxo', 'Atividades criadas × concluídas', 'Entrada e saída de trabalho ao longo do período.') +
       relCard('a-prazo', 'Entregas no prazo × fora do prazo', 'Atividades concluídas em cada mês, pelo cumprimento do prazo.') +
@@ -411,16 +425,36 @@ function relMontar() {
       relCard('q-devolucoes', 'Motivos de devolução', 'O que a gestão pediu para ajustar.', { grafico: false }) +
       relCard('q-transferencias', 'Transferências de responsável', 'Histórico de transferências com o motivo informado.', { grafico: false, largura: 'lg:col-span-2' })
     )}
+    ${pode('campanhas.ver') ? relSecao('trade', 'Trade Marketing', 'Campanhas solicitadas, aprovadas e executadas, investimento e retorno.',
+      `<div id="rel-t-tiles" class="lg:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-3"></div>` +
+      relCard('t-status', 'Campanhas por situação', 'Campanhas criadas no período, por etapa atual.', { altura: 240 }) +
+      relCard('t-regional', 'Campanhas por regional', 'Quantidade, investimento aprovado e realizado por regional.', { altura: 240 }) +
+      relCard('t-lista', 'Campanhas do período', 'Código, cliente, situação, valores e retorno.', { grafico: false, largura: 'lg:col-span-2' })) : ''}
+
+    ${pode('pedidos_criacao.ver') ? relSecao('criacao', 'Arte e vídeo', 'Pedidos de criação das outras áreas: volume, prazo e tempo de entrega.',
+      `<div id="rel-c-tiles" class="lg:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-3"></div>` +
+      relCard('c-situacao', 'Pedidos por situação', 'Situação atual dos pedidos feitos no período.', { altura: 240 }) +
+      relCard('c-departamento', 'Pedidos por departamento', 'Quem mais pede e quanto foi entregue no prazo.', { altura: 240 })) : ''}
+
+    ${planos.some(pl => pl.tipo === 'digital') ? relSecao('digital', 'Conteúdo digital', 'Planos de mídias digitais: programas, frequência e mix editorial planejado contra a meta.',
+      relCard('d-mix', 'Mix editorial: planejado × meta', 'Participação de cada pilar editorial nas publicações previstas pela frequência dos programas ativos, comparada à meta do plano.', { altura: 260 }) +
+      relCard('d-redes', 'Publicações previstas por rede', 'Quantas publicações a grade de programas prevê em cada rede no período.', { altura: 260 }) +
+      relCard('d-programas', 'Programas e publicações previstas', 'Cada programa com pilar, frequência, canais e o volume previsto no período.', { grafico: false, largura: 'lg:col-span-2' })) : ''}
+
     <p class="text-[10px] text-neutral-400 pb-4">Horas trabalhadas vêm das sessões (iniciar → pausar/concluir) e contam para quem executou, inclusive antes de transferências. Em jobs com subatividades, as estimativas comparam o previsto da atividade principal com as horas de todas as partes. Situações "atuais" (status, atrasos, aging) refletem o dia de hoje; os demais números respeitam o período escolhido.</p>
   `;
   relEstado.montado = true;
 }
 
 function relPreencherFiltros() {
+  const selPlano = document.getElementById('rel-f-plano');
   const selProj = document.getElementById('rel-f-projeto');
   const selPessoa = document.getElementById('rel-f-pessoa');
+  selPlano.innerHTML = '<option value="todos">Todos os planos</option>' + planos.map(pl => `<option value="${pl.id}">${escaparHtml(pl.nome)}</option>`).join('');
+  selPlano.value = planos.some(pl => pl.id === relEstado.plano) ? relEstado.plano : 'todos';
+  relEstado.plano = selPlano.value;
   selProj.innerHTML = '<option value="todos">Todos os projetos</option>' +
-    [...projetos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(p => `<option value="${p.id}">${escaparHtml(p.nome)}</option>`).join('');
+    relProjetosDoPlano().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(p => `<option value="${p.id}">${escaparHtml(p.nome)}</option>`).join('');
   const comAtividade = new Set([...tarefas.map(t => t.colaboradorId), ...sessoes.map(s => s.colaboradorId)]);
   selPessoa.innerHTML = '<option value="todos">Toda a equipe</option>' +
     usuarios.filter(u => comAtividade.has(u.id) || (u.recebeAtividades && !u.administrador && !u.solicitacao_pendente))
@@ -442,7 +476,13 @@ async function relAbrir() {
   if (!relEstado.anotacoes && !relEstado.carregandoAnotacoes) await relCarregarAnotacoes();
 }
 
+// Projetos do plano escolhido no filtro (todos os planos: todos os projetos)
+function relProjetosDoPlano() {
+  return relEstado.plano === 'todos' ? [...projetos] : projetos.filter(p => p.planoId === relEstado.plano);
+}
+
 function relAoFiltrar() {
+  relEstado.plano = document.getElementById('rel-f-plano').value;
   relEstado.periodo = document.getElementById('rel-f-periodo').value;
   relEstado.projeto = document.getElementById('rel-f-projeto').value;
   relEstado.pessoa = document.getElementById('rel-f-pessoa').value;
@@ -478,7 +518,7 @@ function relDados() {
   const { ini, fim, hoje } = relIntervalo();
   const dentro = d => d && d >= ini && d <= fim;
   const proj = relEstado.projeto, pessoa = relEstado.pessoa;
-  const projetosSel = proj === 'todos' ? projetos : projetos.filter(p => p.id === proj);
+  const projetosSel = proj === 'todos' ? relProjetosDoPlano() : projetos.filter(p => p.id === proj);
   const idsProj = new Set(projetosSel.map(p => p.id));
   const tarefaPorId = new Map(tarefas.map(t => [t.id, t]));
 
@@ -589,11 +629,12 @@ function relExportarCSV(id) {
 function relRenderizar() {
   if (!relEstado.montado) return;
   const D = relDados();
-  const projTxt = relEstado.projeto === 'todos' ? 'todos os projetos' : relNomeProjeto(relEstado.projeto);
+  const plano = planos.find(pl => pl.id === relEstado.plano);
+  const projTxt = relEstado.projeto === 'todos' ? (plano ? `plano ${plano.nome}` : 'todos os projetos') : relNomeProjeto(relEstado.projeto);
   const pessoaTxt = relEstado.pessoa === 'todos' ? 'toda a equipe' : relNomePessoa(relEstado.pessoa);
   document.getElementById('rel-resumo-filtro').textContent =
     `Período: ${D.ini.toLocaleDateString('pt-BR')} a ${D.fim.toLocaleDateString('pt-BR')} · ${projTxt} · ${pessoaTxt} · gerado em ${new Date().toLocaleString('pt-BR')}`;
-  const etapas = [relExecutivo, relKpis, relFinanceiro, relAtividades, relJobs, relAssertividade, relEquipe, relQualidade];
+  const etapas = [relExecutivo, relPortfolio, relKpis, relFinanceiro, relCaixa, relAtividades, relJobs, relAssertividade, relEquipe, relQualidade, relTrade, relCriacao, relDigital];
   etapas.forEach(f => { try { f(D); } catch (e) { console.error('Relatório:', f.name, e); } });
 }
 
@@ -625,22 +666,26 @@ function relExecutivo(D) {
     : execucao >= 85 ? { cor: REL_COR.alerta, icone: '●', texto: 'Perto do limite' } : { cor: REL_COR.bom, icone: '✓', texto: 'Dentro do orçamento' };
   const pctPrazo = relPct(noPrazo, D.concluidasPer.length);
 
+  // Visão executiva: só os números-chave (os demais indicadores ficam nas seções de cada assunto)
+  const selos = D.projetosSel.filter(p => p.situacao === 'ativo').map(p => ({ p, c: pjCronograma(p) }));
+  const contaSelo = s => selos.filter(x => x.c.selo === s).length;
+  const comDatas = selos.filter(x => !['sem_datas', 'suspenso', 'encerrado'].includes(x.c.selo));
+  const comprometido = pode('compras.ver') && typeof cmpCompras !== 'undefined'
+    ? relSoma(cmpParcelas.filter(pc => pc.status === 'prevista' && D.idsProj.has((cmpCompra(pc.compraId) || {}).projetoId)), pc => pc.valor) : null;
+  const pjEmRisco = contaSelo('risco') + contaSelo('estourado');
   document.getElementById('rel-kpis').innerHTML = [
-    tile('Orçamento', relFmtMoedaCurta(orcado), `${pilares.length} pilar(es) em ${D.projetosSel.length} projeto(s)`),
-    tile('Realizado no período', relFmtMoedaCurta(realizadoPer), `${relFmtInt(D.gastosPer.length)} lançamento(s)`),
-    tile('Execução acumulada', relFmtPct(execucao), `${relFmtMoedaCurta(realizadoAcum)} de ${relFmtMoedaCurta(orcado)}`, stExec),
+    tile('Execução do orçamento', relFmtPct(execucao), `${relFmtMoedaCurta(realizadoAcum)} de ${relFmtMoedaCurta(orcado)}`, stExec),
     tile('Saldo disponível', relFmtMoedaCurta(orcado - realizadoAcum), deficit > 0 ? `Déficit de ${relFmtMoedaCurta(deficit)} em ${estourados} pilar(es)` : 'Nenhum pilar estourado',
       deficit > 0 ? { cor: REL_COR.critico, icone: '▲', texto: `${estourados} pilar(es) estourado(s)` } : null),
-    tile('Realocado no período', relFmtMoedaCurta(relSoma(D.realocSel, r => r.valor)), `${D.realocSel.length} transferência(s) de orçamento`),
-    tile('Ticket médio', D.gastosPer.length ? relFmtMoedaCurta(realizadoPer / D.gastosPer.length) : '—', 'valor médio por lançamento'),
-    tile('Atividades concluídas', relFmtInt(D.concluidasPer.length), 'no período'),
-    tile('Entregas no prazo', relFmtPct(pctPrazo), `${noPrazo} de ${D.concluidasPer.length} concluídas`,
-      pctPrazo == null ? null : pctPrazo >= 90 ? { cor: REL_COR.bom, icone: '✓', texto: 'Bom' } : pctPrazo >= 70 ? { cor: REL_COR.alerta, icone: '●', texto: 'Atenção' } : { cor: REL_COR.critico, icone: '▲', texto: 'Crítico' }),
+    comprometido != null ? tile('Comprometido em compras', relFmtMoedaCurta(comprometido), 'parcelas a pagar (ainda não saíram do caixa)') : tile('Realizado no período', relFmtMoedaCurta(realizadoPer), `${relFmtInt(D.gastosPer.length)} lançamento(s)`),
+    tile('Projetos no prazo', comDatas.length ? `${contaSelo('no_prazo')}<span class="text-sm text-neutral-400"> / ${comDatas.length}</span>` : '—',
+      comDatas.length ? `${contaSelo('risco')} em risco · ${contaSelo('estourado')} estourado(s)${contaSelo('sem_datas') ? ` · ${contaSelo('sem_datas')} sem datas` : ''}` : `${contaSelo('sem_datas')} projeto(s) sem datas definidas`,
+      pjEmRisco ? { cor: contaSelo('estourado') ? REL_COR.critico : REL_COR.alerta, icone: contaSelo('estourado') ? '▲' : '!', texto: `${pjEmRisco} pedem atenção` } : (comDatas.length ? { cor: REL_COR.bom, icone: '✓', texto: 'Todos no prazo' } : null)),
+    tile('Entregas no prazo', relFmtPct(pctPrazo), `${noPrazo} de ${D.concluidasPer.length} atividades concluídas no período`,
+      pctPrazo == null ? null : pctPrazo >= 90 ? { cor: REL_COR.bom, icone: '✓', texto: 'Bom' } : pctPrazo >= 70 ? { cor: REL_COR.alerta, icone: '!', texto: 'Atenção' } : { cor: REL_COR.critico, icone: '▲', texto: 'Crítico' }),
     tile('Em aberto hoje', relFmtInt(D.abertas.length), `${D.atrasadas.length} atrasada(s)`,
       D.atrasadas.length ? { cor: REL_COR.critico, icone: '▲', texto: `${D.atrasadas.length} com prazo vencido` } : null),
     tile('Horas trabalhadas', fmtHoras(horas), 'registradas pelas sessões no período'),
-    tile('Lead time médio', relFmtDias(relMedia(leads)), 'da criação à conclusão'),
-    tile('Assertividade do tempo', relFmtPct(relMedia(relAssertLinhas(D).map(x => x.nota))), 'previsto × executado nas concluídas'),
     tile('Aprovação na 1ª tentativa', q.carregado ? relFmtPct(q.pctPrimeira) : '…', q.carregado ? `${q.devolucoes} devolução(ões) no período` : 'carregando histórico'),
     ...relTileKpis(D, tile)
   ].join('');
@@ -655,6 +700,8 @@ function relExecutivo(D) {
   const porPessoaAtraso = new Map(); D.atrasadas.forEach(t => porPessoaAtraso.set(t.colaboradorId, (porPessoaAtraso.get(t.colaboradorId) || 0) + 1));
   const maisAtrasos = [...porPessoaAtraso.entries()].sort((a, b) => b[1] - a[1])[0];
   destaques.push(['Atrasos', maisAtrasos ? `${relNomePessoa(maisAtrasos[0])} concentra ${maisAtrasos[1]} de ${D.atrasadas.length} atividade(s) atrasada(s)` : 'Nenhuma atividade atrasada hoje']);
+  const pior = selos.filter(x => x.c.selo === 'estourado' || x.c.selo === 'risco').sort((a, b) => (a.c.selo === 'estourado' ? 0 : 1) - (b.c.selo === 'estourado' ? 0 : 1))[0];
+  if (pior) destaques.unshift(['Projeto que pede atenção', `${pior.p.nome}: ${PJ_SELO[pior.c.selo].rotulo.toLowerCase()}${pior.c.motivos.length ? ` (${pior.c.motivos[0]})` : ''}${pjEmRisco > 1 ? ` · e mais ${pjEmRisco - 1} em Portfólio` : ''}`]);
   document.getElementById('rel-destaques').innerHTML = destaques.map(([t, v]) => `
     <div class="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
       <p class="text-[10px] uppercase font-bold text-neutral-500">${t}</p>
@@ -822,28 +869,45 @@ function relFinanceiro(D) {
 // ---------------------------------------------------------------------------
 // 3. Atividades e prazos
 // ---------------------------------------------------------------------------
-function relCronogramaProjetos(D) {
+// ---------------------------------------------------------------------------
+// Portfólio e cronograma (datas planejadas, selo e previsão — mesmas regras da guia Projetos)
+// ---------------------------------------------------------------------------
+function relPortfolio(D) {
   const dt = d => d ? d.toLocaleDateString('pt-BR') : '—';
   const linhas = D.projetosSel.map(p => {
-    const { inicio, fim } = periodoProjeto(p.id);
-    const ts = tarefas.filter(t => t.projetoId === p.id);
-    const concl = ts.filter(t => t.status === 'Concluído').length;
-    let situacao = '—';
-    if (ts.length && concl === ts.length) situacao = '✓ Concluído';
-    else if (fim && fim < D.hoje) situacao = '▲ Atrasado';
-    else if (inicio && inicio > new Date()) situacao = 'Não iniciado';
-    else if (ts.length) situacao = '● Em andamento';
-    return { p, inicio, fim, n: ts.length, concl, situacao, dias: inicio && fim ? Math.ceil((fim - inicio) / relDia) : null };
-  }).filter(x => x.fim).sort((a, b) => (a.inicio || a.fim) - (b.inicio || b.fim));
+    const c = pjCronograma(p);
+    const r = pjResumo(p);
+    const plano = planos.find(pl => pl.id === p.planoId);
+    return { p, c, r, plano, ini: c.ini || c.sugerido.inicio, fim: c.fim || c.sugerido.fim, planejado: !!(c.ini && c.fim) };
+  });
+  const ordemSelo = { estourado: 0, risco: 1, sem_datas: 2, no_prazo: 3, concluido: 4, suspenso: 5, encerrado: 6 };
+  const ordenadas = [...linhas].sort((a, b) => ordemSelo[a.c.selo] - ordemSelo[b.c.selo] || a.p.nome.localeCompare(b.p.nome, 'pt-BR'));
+  relTabela('p-semaforo', [{ rotulo: 'Projeto' }, { rotulo: 'Plano' }, { rotulo: 'Situação' }, { rotulo: 'Início' }, { rotulo: 'Fim' }, { rotulo: 'Previsão de término' },
+    { rotulo: 'Atividades concluídas', direita: true }, { rotulo: 'Orçamento consumido', direita: true }, { rotulo: 'Motivo' }],
+    ordenadas.map(x => {
+      const s = PJ_SELO[x.c.selo];
+      const pctAtiv = x.r.total ? (x.r.concluidas / x.r.total) * 100 : null;
+      const pctOrc = x.r.orcado > 0 ? (x.r.gasto / x.r.orcado) * 100 : null;
+      return [{ t: x.p.nome, html: `<button type="button" onclick="pjAbrirProjeto('${x.p.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${escaparHtml(x.p.nome)}</button>` },
+        x.plano ? x.plano.nome : '—',
+        { t: s.rotulo, html: pjSeloHtml(x.c.selo) },
+        dt(x.c.ini), dt(x.c.fim),
+        { t: x.c.previsao && x.c.selo !== 'concluido' ? dt(x.c.previsao) : '—', cls: x.c.fim && x.c.previsao && x.c.previsao > x.c.fim ? 'text-red-700 font-bold' : '' },
+        { t: pctAtiv == null ? '—' : `${x.r.concluidas}/${x.r.total} (${relFmtPct(pctAtiv)})`, v: pctAtiv },
+        { t: pctOrc == null ? '—' : relFmtPct(pctOrc), v: pctOrc, cls: pctOrc > 100 ? 'text-red-700 font-bold' : '' },
+        x.c.motivos[0] || (x.c.selo === 'sem_datas' ? 'Defina início e fim na página do projeto' : '—')];
+    }), { vazio: 'Nenhum projeto no filtro selecionado.' });
 
-  const comBarra = linhas.filter(x => x.inicio);
-  const tempos = comBarra.flatMap(x => [x.inicio.getTime(), x.fim.getTime()]);
+  // Gráfico: período planejado e, quando passa do fim, a previsão pelas atividades
+  const comBarra = linhas.filter(x => x.ini && x.fim).sort((a, b) => a.ini - b.ini);
+  const tempos = comBarra.flatMap(x => [x.ini.getTime(), x.fim.getTime(), ...(x.c.previsao ? [x.c.previsao.getTime()] : [])]);
   const min = tempos.length ? Math.min(...tempos) : 0, max = tempos.length ? Math.max(...tempos) : 1;
   const folga = Math.max((max - min) * 0.04, relDia);
   const curto = v => new Date(v).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-  const opcoes = relOpcoes({ horizontal: true, legenda: false, eixo: curto, min: min - folga, max: max + folga });
+  const opcoes = relOpcoes({ horizontal: true, empilhado: false, eixo: curto, min: min - folga, max: max + folga });
   opcoes.scales.x.beginAtZero = false;
-  opcoes.plugins.tooltip.callbacks.label = ctx => ` ${curto(ctx.raw[0])} a ${curto(ctx.raw[1])}`;
+  opcoes.scales.y.stacked = true;
+  opcoes.plugins.tooltip.callbacks.label = ctx => ctx.raw ? ` ${ctx.dataset.label}: ${curto(ctx.raw[0])} a ${curto(ctx.raw[1])}` : '';
   const marcaHoje = {
     id: 'relHoje',
     afterDatasetsDraw(chart) {
@@ -860,17 +924,176 @@ function relCronogramaProjetos(D) {
   opcoes.layout = { ...(opcoes.layout || {}), padding: { ...((opcoes.layout || {}).padding || {}), top: 14 } };
   relAltura('a-cronograma', relAlturaHorizontal(comBarra.length, 180));
   relGrafico('a-cronograma', {
-    data: { labels: comBarra.map(x => relCurto(x.p.nome, 30)), datasets: [relBarra('Período previsto', comBarra.map(x => [x.inicio.getTime(), x.fim.getTime()]), REL_COR.serie[0], { borderSkipped: false })] },
+    data: {
+      labels: comBarra.map(x => relCurto(x.p.nome, 30)),
+      datasets: [
+        relBarra('Período planejado', comBarra.map(x => [x.ini.getTime(), x.fim.getTime()]), comBarra.map(x => x.planejado ? REL_COR.serie[0] : REL_COR.referencia), { borderSkipped: false, grouped: false }),
+        relBarra('Atraso previsto', comBarra.map(x => x.c.previsao && x.c.previsao > x.fim && x.c.selo !== 'concluido' ? [x.fim.getTime(), x.c.previsao.getTime()] : null), REL_COR.critico, { borderSkipped: false, grouped: false })
+      ]
+    },
     options: opcoes,
     plugins: [marcaHoje]
   }, comBarra.length === 0);
-  relTabela('a-cronograma', [{ rotulo: 'Projeto' }, { rotulo: 'Início previsto' }, { rotulo: 'Fim previsto' }, { rotulo: 'Duração (dias)', direita: true }, { rotulo: 'Atividades', direita: true }, { rotulo: 'Concluídas', direita: true }, { rotulo: 'Situação' }],
-    linhas.map(x => [x.p.nome, dt(x.inicio), dt(x.fim), x.dias == null ? '—' : x.dias, x.n, x.concl, x.situacao]),
-    { vazio: 'Nenhum projeto com atividades.' });
+  relSubtitulo('a-cronograma', 'Em azul, o período planejado (página do projeto); em cinza, projetos sem datas, pelo período das atividades; em vermelho, o atraso previsto além do fim.');
+  relTabela('a-cronograma', [{ rotulo: 'Projeto' }, { rotulo: 'Início' }, { rotulo: 'Fim' }, { rotulo: 'Origem das datas' }, { rotulo: 'Previsão de término' }, { rotulo: 'Situação' }],
+    comBarra.map(x => [x.p.nome, dt(x.ini), dt(x.fim), x.planejado ? 'Planejadas' : 'Pelas atividades', x.c.previsao ? dt(x.c.previsao) : '—', PJ_SELO[x.c.selo].rotulo]),
+    { vazio: 'Nenhum projeto com datas ou atividades.' });
 }
 
+// ---------------------------------------------------------------------------
+// Fluxo de caixa das compras (parcelas pagas e a pagar)
+// ---------------------------------------------------------------------------
+function relCaixa(D) {
+  if (!pode('compras.ver') || typeof cmpParcelas === 'undefined' || !document.getElementById('rel-c-f-caixa')) return;
+  const meses = relMesesEntre(D.ini, D.fim);
+  const comprasSel = new Set(cmpCompras.filter(c => D.idsProj.has(c.projetoId)).map(c => c.id));
+  const parcelas = cmpParcelas.filter(p => comprasSel.has(p.compraId) && p.status !== 'cancelada');
+  const pago = meses.map(m => relSoma(parcelas.filter(p => p.status === 'paga' && p.pagoEm && relChaveMes(relData(p.pagoEm)) === m), p => p.valorPago || p.valor));
+  const aPagar = meses.map(m => relSoma(parcelas.filter(p => p.status === 'prevista' && relChaveMes(relData(p.vencimento)) === m), p => p.valor));
+  const vencidas = meses.map(m => relSoma(parcelas.filter(p => p.status === 'prevista' && p.vencimento < D.hojeISO && relChaveMes(relData(p.vencimento)) === m), p => p.valor));
+  relGrafico('f-caixa', {
+    data: { labels: meses.map(relRotuloMes), datasets: [
+      relBarraEmpilhada('Pago', pago.map(v => v || null), REL_COR.serie[0]),
+      relBarraEmpilhada('A pagar', aPagar.map((v, i) => (v - vencidas[i]) || null), REL_COR.referencia),
+      relBarraEmpilhada('▲ Vencido sem pagamento', vencidas.map(v => v || null), REL_COR.critico)] },
+    options: relOpcoes({ empilhado: true, eixo: relFmtMoedaCurta, valor: relFmtMoeda, rotulos: { total: true, formato: relFmtMoedaCurta } })
+  }, pago.every(v => !v) && aPagar.every(v => !v));
+  relTabela('f-caixa', [{ rotulo: 'Mês' }, { rotulo: 'Pago', direita: true }, { rotulo: 'A pagar', direita: true }, { rotulo: 'Vencido sem pagamento', direita: true }, { rotulo: 'Total do mês', direita: true }],
+    meses.map((m, i) => [relRotuloMes(m), { t: relFmtMoeda(pago[i]), v: pago[i] }, { t: relFmtMoeda(aPagar[i]), v: aPagar[i] },
+      { t: relFmtMoeda(vencidas[i]), v: vencidas[i], cls: vencidas[i] ? 'text-red-700 font-bold' : '' }, { t: relFmtMoeda(pago[i] + aPagar[i]), v: pago[i] + aPagar[i] }]),
+    { rodape: ['Total', { t: relFmtMoeda(relSoma(pago, v => v)), v: relSoma(pago, v => v) }, { t: relFmtMoeda(relSoma(aPagar, v => v)), v: relSoma(aPagar, v => v) },
+      { t: relFmtMoeda(relSoma(vencidas, v => v)), v: relSoma(vencidas, v => v) }, { t: relFmtMoeda(relSoma(pago, v => v) + relSoma(aPagar, v => v)), v: relSoma(pago, v => v) + relSoma(aPagar, v => v) }] });
+}
+
+// ---------------------------------------------------------------------------
+// Trade Marketing (campanhas) e Arte e vídeo (pedidos de criação)
+// ---------------------------------------------------------------------------
+function relTileSimples(rotulo, valor, detalhe, cor = null) {
+  return `<div class="bg-white rounded-xl border border-neutral-200 p-3 ${cor ? 'border-l-4' : ''}" ${cor ? `style="border-left-color:${cor}"` : ''}>
+    <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
+    <p class="text-xl font-black text-neutral-900 leading-tight mt-1">${valor}</p>
+    <p class="text-[10px] text-neutral-500 mt-0.5">${detalhe}</p></div>`;
+}
+
+function relTrade(D) {
+  if (!pode('campanhas.ver') || typeof cpCampanhas === 'undefined' || !document.getElementById('rel-t-tiles')) return;
+  const lista = cpCampanhas.filter(c => D.dentro(relData(c.criado_em)) && (relEstado.projeto === 'todos' || c.projeto_id === relEstado.projeto));
+  const aprovadas = lista.filter(c => ['Aprovada', 'Em execução', 'Em aferição', 'Encerrada'].includes(c.status));
+  const decididas = lista.filter(c => !['Recebida', 'Em análise', 'Readequação'].includes(c.status));
+  const num = v => Number(v || 0);
+  const invAprov = relSoma(aprovadas, c => c.valor_aprovado), invReal = relSoma(lista, c => c.investimento_realizado);
+  const fatRef = relSoma(lista, c => c.faturamento_referencia), fatReal = relSoma(lista, c => c.faturamento_realizado);
+  document.getElementById('rel-t-tiles').innerHTML = [
+    relTileSimples('Campanhas no período', relFmtInt(lista.length), `${lista.filter(c => ['Recebida', 'Em análise', 'Readequação'].includes(c.status)).length} em triagem ou análise`),
+    relTileSimples('Taxa de aprovação', relFmtPct(relPct(aprovadas.length, decididas.length)), `${aprovadas.length} de ${decididas.length} decididas`),
+    relTileSimples('Investimento', relFmtMoedaCurta(invReal), `realizado · ${relFmtMoedaCurta(invAprov)} aprovado`),
+    relTileSimples('Faturamento das ações', relFmtMoedaCurta(fatReal), fatRef ? `${relFmtPct(relPct(fatReal - fatRef, fatRef))} sobre a referência` : 'sem referência informada')
+  ].join('');
+  const status = ['Recebida', 'Em análise', 'Readequação', 'Aprovada', 'Em execução', 'Em aferição', 'Encerrada', 'Reprovada', 'Cancelada'].filter(s => lista.some(c => c.status === s));
+  relAltura('t-status', relAlturaHorizontal(status.length, 160));
+  relGrafico('t-status', {
+    data: { labels: status, datasets: [relBarra('Campanhas', status.map(s => lista.filter(c => c.status === s).length), REL_COR.serie[0])] },
+    options: relOpcoes({ horizontal: true, legenda: false, eixo: v => Number.isInteger(v) ? v : '', valor: v => `${v} campanha(s)`, rotulos: { formato: v => relFmtInt(v) } })
+  }, status.length === 0);
+  relTabela('t-status', [{ rotulo: 'Situação' }, { rotulo: 'Campanhas', direita: true }], status.map(s => [s, lista.filter(c => c.status === s).length]));
+  const regionais = [...new Set(lista.map(c => c.regional || 'Sem regional'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const daReg = r => lista.filter(c => (c.regional || 'Sem regional') === r);
+  relAltura('t-regional', relAlturaHorizontal(regionais.length * 1.6, 160));
+  relGrafico('t-regional', {
+    data: { labels: regionais, datasets: [relBarra('Aprovado', regionais.map(r => relSoma(daReg(r), c => c.valor_aprovado)), REL_COR.referencia), relBarra('Realizado', regionais.map(r => relSoma(daReg(r), c => c.investimento_realizado)), REL_COR.serie[0])] },
+    options: relOpcoes({ horizontal: true, eixo: relFmtMoedaCurta, valor: relFmtMoeda })
+  }, regionais.length === 0);
+  relTabela('t-regional', [{ rotulo: 'Regional' }, { rotulo: 'Campanhas', direita: true }, { rotulo: 'Aprovadas', direita: true }, { rotulo: 'Investimento aprovado', direita: true }, { rotulo: 'Investimento realizado', direita: true }],
+    regionais.map(r => [r, daReg(r).length, daReg(r).filter(c => aprovadas.includes(c)).length, { t: relFmtMoeda(relSoma(daReg(r), c => c.valor_aprovado)), v: relSoma(daReg(r), c => c.valor_aprovado) },
+      { t: relFmtMoeda(relSoma(daReg(r), c => c.investimento_realizado)), v: relSoma(daReg(r), c => c.investimento_realizado) }]));
+  relTabela('t-lista', [{ rotulo: 'Código' }, { rotulo: 'Campanha' }, { rotulo: 'Cliente' }, { rotulo: 'Regional' }, { rotulo: 'Situação' }, { rotulo: 'Período' },
+    { rotulo: 'Aprovado', direita: true }, { rotulo: 'Realizado', direita: true }, { rotulo: 'Faturamento', direita: true }],
+    lista.map(c => [c.codigo, c.titulo, c.cliente_fantasia || c.cliente_razao || '—', c.regional || '—', c.status, `${formatarData(c.data_inicio)} a ${formatarData(c.data_fim)}`,
+      { t: c.valor_aprovado == null ? '—' : relFmtMoeda(num(c.valor_aprovado)), v: c.valor_aprovado }, { t: c.investimento_realizado == null ? '—' : relFmtMoeda(num(c.investimento_realizado)), v: c.investimento_realizado },
+      { t: c.faturamento_realizado == null ? '—' : relFmtMoeda(num(c.faturamento_realizado)), v: c.faturamento_realizado }]),
+    { vazio: 'Nenhuma campanha criada no período.' });
+}
+
+function relCriacao(D) {
+  if (!pode('pedidos_criacao.ver') || typeof pcrPedidos === 'undefined' || !document.getElementById('rel-c-tiles')) return;
+  const lista = pcrPedidos.filter(p => D.dentro(relData(p.criado_em)));
+  const entregues = lista.filter(p => p._sit === 'entregue');
+  const noPrazo = entregues.filter(p => p._noPrazo).length;
+  document.getElementById('rel-c-tiles').innerHTML = [
+    relTileSimples('Pedidos no período', relFmtInt(lista.length), `${lista.filter(p => p._sit === 'sem').length} sem atividade ligada`, lista.some(p => p._sit === 'sem') ? REL_COR.alerta : null),
+    relTileSimples('Entregues', relFmtInt(entregues.length), `${lista.length - entregues.length} em aberto`),
+    relTileSimples('Entregues no prazo', relFmtPct(relPct(noPrazo, entregues.length)), `${noPrazo} de ${entregues.length} entregues`),
+    relTileSimples('Tempo médio de entrega', relFmtDias(relMedia(entregues.filter(p => p._diasEntrega != null).map(p => p._diasEntrega))), `${lista.filter(p => p._atrasado).length} pedido(s) atrasado(s) agora`, lista.some(p => p._atrasado) ? REL_COR.critico : null)
+  ].join('');
+  const rot = { sem: 'Sem atividade', fila: 'Na fila', producao: 'Em produção', pausa: 'Pausado', aprovacao: 'Em aprovação', entregue: 'Entregue' };
+  const sits = Object.keys(rot).filter(s => lista.some(p => p._sit === s));
+  relAltura('c-situacao', relAlturaHorizontal(sits.length, 160));
+  relGrafico('c-situacao', {
+    data: { labels: sits.map(s => rot[s]), datasets: [relBarra('Pedidos', sits.map(s => lista.filter(p => p._sit === s).length), REL_COR.serie[0])] },
+    options: relOpcoes({ horizontal: true, legenda: false, eixo: v => Number.isInteger(v) ? v : '', valor: v => `${v} pedido(s)`, rotulos: { formato: v => relFmtInt(v) } })
+  }, sits.length === 0);
+  relTabela('c-situacao', [{ rotulo: 'Situação' }, { rotulo: 'Pedidos', direita: true }], sits.map(s => [rot[s], lista.filter(p => p._sit === s).length]));
+  const deps = [...new Set(lista.map(p => p.solicitante_departamento || 'Não informado'))];
+  const doDep = d => lista.filter(p => (p.solicitante_departamento || 'Não informado') === d);
+  const ordemDeps = deps.sort((a, b) => doDep(b).length - doDep(a).length);
+  relAltura('c-departamento', relAlturaHorizontal(ordemDeps.length * 1.6, 160));
+  relGrafico('c-departamento', {
+    data: { labels: ordemDeps.map(d => relCurto(d, 26)), datasets: [relBarra('Pedidos', ordemDeps.map(d => doDep(d).length), REL_COR.referencia), relBarra('Entregues no prazo', ordemDeps.map(d => doDep(d).filter(p => p._noPrazo).length), REL_COR.serie[2])] },
+    options: relOpcoes({ horizontal: true, eixo: v => Number.isInteger(v) ? v : '', valor: v => `${v} pedido(s)` })
+  }, ordemDeps.length === 0);
+  relTabela('c-departamento', [{ rotulo: 'Departamento' }, { rotulo: 'Pedidos', direita: true }, { rotulo: 'Entregues', direita: true }, { rotulo: 'No prazo', direita: true }, { rotulo: 'Atrasados agora', direita: true }],
+    ordemDeps.map(d => [d, doDep(d).length, doDep(d).filter(p => p._sit === 'entregue').length, doDep(d).filter(p => p._noPrazo).length, doDep(d).filter(p => p._atrasado).length]));
+}
+
+// ---------------------------------------------------------------------------
+// Conteúdo digital: grade de programas × meta dos pilares editoriais
+// ---------------------------------------------------------------------------
+// Publicações previstas de um programa dentro do período (pela frequência e pelas datas do programa)
+function relPublicacoesPrevistas(p, ini, fim) {
+  if (!p.frequencia || p.frequencia === 'livre' || p.situacao !== 'ativo') return 0;
+  const de = new Date(Math.max(ini, p.dataInicio ? dataDeISO(p.dataInicio) : ini));
+  const ate = new Date(Math.min(fim, p.dataFim ? pjFimDoDia(dataDeISO(p.dataFim)) : fim));
+  if (ate < de) return 0;
+  const dias = (ate - de) / relDia + 1;
+  if (p.frequencia === 'serie') return Number(p.frequenciaQtd || 0);
+  const porDia = { semanal: 1 / 7, quinzenal: 1 / 14, mensal: 12 / 365, por_mes: (Number(p.frequenciaQtd || 0) * 12) / 365 }[p.frequencia] || 0;
+  return Math.round(dias * porDia);
+}
+
+function relDigital(D) {
+  if (!document.getElementById('rel-c-d-mix')) return;
+  const planosDig = planos.filter(pl => pl.tipo === 'digital' && (relEstado.plano === 'todos' || relEstado.plano === pl.id));
+  const programas = D.projetosSel.filter(p => planosDig.some(pl => pl.id === p.planoId));
+  const linhas = programas.map(p => ({ p, n: relPublicacoesPrevistas(p, D.ini, D.fim), pe: pilaresEditoriais.find(x => x.id === p.pilarEditorialId) }));
+  const total = relSoma(linhas, x => x.n);
+  const pes = pilaresEditoriais.filter(x => planosDig.some(pl => pl.id === x.plano_id));
+  const nomes = [...new Set(pes.map(x => x.nome))];
+  const meta = n => relMedia(pes.filter(x => x.nome === n).map(x => Number(x.meta_pct)));
+  const real = n => relPct(relSoma(linhas.filter(x => x.pe && x.pe.nome === n), x => x.n), total) || 0;
+  relAltura('d-mix', relAlturaHorizontal(nomes.length * 1.6, 180));
+  relGrafico('d-mix', {
+    data: { labels: nomes.map(n => relCurto(n, 28)), datasets: [relBarra('Meta', nomes.map(meta), REL_COR.referencia), relBarra('Planejado pela grade', nomes.map(n => Math.round(real(n) * 10) / 10), REL_COR.serie[0])] },
+    options: relOpcoes({ horizontal: true, eixo: v => `${v}%`, valor: relFmtPct })
+  }, !nomes.length || !total);
+  relTabela('d-mix', [{ rotulo: 'Pilar editorial' }, { rotulo: 'Meta', direita: true }, { rotulo: 'Planejado', direita: true }, { rotulo: 'Diferença', direita: true }, { rotulo: 'Publicações previstas', direita: true }],
+    nomes.map(n => { const dif = real(n) - meta(n); return [n, relFmtPct(meta(n)), relFmtPct(real(n)), { t: `${dif > 0 ? '+' : ''}${relFmtPct(dif)}`, v: dif, cls: Math.abs(dif) > 5 ? 'text-red-700 font-bold' : '' },
+      relSoma(linhas.filter(x => x.pe && x.pe.nome === n), x => x.n)]; }),
+    { vazio: 'Nenhum pilar editorial nos planos selecionados.' });
+  const porRede = new Map();
+  linhas.forEach(x => [...new Set((x.p.canais || []).map(c => c.rede))].forEach(r => porRede.set(r, (porRede.get(r) || 0) + x.n)));
+  const redes = [...porRede.entries()].sort((a, b) => b[1] - a[1]);
+  relAltura('d-redes', relAlturaHorizontal(redes.length, 160));
+  relGrafico('d-redes', {
+    data: { labels: redes.map(r => r[0]), datasets: [relBarra('Publicações', redes.map(r => r[1]), REL_COR.serie[0])] },
+    options: relOpcoes({ horizontal: true, legenda: false, eixo: v => Number.isInteger(v) ? v : '', valor: v => `${v} publicação(ões)`, rotulos: { formato: v => relFmtInt(v) } })
+  }, !redes.length);
+  relTabela('d-redes', [{ rotulo: 'Rede' }, { rotulo: 'Publicações previstas', direita: true }], redes.map(r => [r[0], r[1]]));
+  relTabela('d-programas', [{ rotulo: 'Programa' }, { rotulo: 'Pilar editorial' }, { rotulo: 'Frequência' }, { rotulo: 'Canais' }, { rotulo: 'Situação' }, { rotulo: 'Previstas no período', direita: true }],
+    [...linhas].sort((a, b) => b.n - a.n).map(x => [x.p.nome, x.pe ? x.pe.nome : '—', pjTextoFrequencia(x.p), (x.p.canais || []).map(c => `${c.rede}${c.formato ? ' · ' + c.formato : ''}`).join(', ') || '—',
+      PJ_SITUACOES[x.p.situacao] || x.p.situacao, x.n]),
+    { vazio: 'Nenhum programa de mídias digitais no filtro selecionado.' });
+}
 function relAtividades(D) {
-  relCronogramaProjetos(D);
 
   // a-status
   const projsAtiv = D.projetosSel.filter(p => D.tarefasSel.some(t => t.projetoId === p.id));
