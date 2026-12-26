@@ -18,6 +18,8 @@ const PJ_SELO = {
 };
 
 let planos = [];
+let pilaresEditoriais = [];               // plano_pilares_editoriais (meta de participação no conteúdo)
+let pjPlanoAtual = null;                  // id do plano aberto (#plano/<id>)
 let projetoMembros = [];                  // participantes definidos pela gestão (projeto_membros)
 let pjMeus = [];                          // visão do participante: meus_projetos() (sem as atividades dos colegas)
 let pjMeusErro = '';
@@ -34,11 +36,13 @@ const pjData = d => d ? d.toLocaleDateString('pt-BR') : '—';
 const pjAttr = s => escaparHtml(String(s == null ? '' : s));
 
 async function pjCarregarPlanos() {
-  const [rp, rm, rmeus] = await Promise.all([
+  const [rp, rm, rmeus, rpe] = await Promise.all([
     clienteSupabase.from('planos').select('*').order('ordem'),
     pode('projetos.ver') ? clienteSupabase.from('projeto_membros').select('projeto_id,usuario_id,criado_em') : Promise.resolve({ data: [] }),
-    pjModoParticipante() ? clienteSupabase.rpc('meus_projetos') : Promise.resolve({ data: [] })
+    pjModoParticipante() ? clienteSupabase.rpc('meus_projetos') : Promise.resolve({ data: [] }),
+    clienteSupabase.from('plano_pilares_editoriais').select('*').order('ordem')
   ]);
+  pilaresEditoriais = rpe.error ? [] : (rpe.data || []);
   planos = rp.error ? [] : (rp.data || []);
   projetoMembros = rm.error ? [] : (rm.data || []);
   pjMeus = rmeus.error ? [] : (rmeus.data || []);
@@ -139,19 +143,23 @@ function pjAbrir() {
   const id = (location.hash.match(/^#projeto\/([\w-]{1,64})$/) || [])[1];
   const lista = pjModoParticipante() ? pjMeus : projetos;
   pjAtual = id && lista.some(p => p.id === id) ? id : null;
+  const idPlano = (location.hash.match(/^#plano\/([\w-]{1,64})$/) || [])[1];
+  pjPlanoAtual = !pjModoParticipante() && idPlano && planos.some(pl => pl.id === idPlano) ? idPlano : null;
   pjRenderizar();
 }
 
 function pjAbrirProjeto(id) {
   if (location.hash !== `#projeto/${id}`) history.pushState(null, '', `#projeto/${id}`);
   pjAtual = id;
+  pjPlanoAtual = null;
   if (abaAtual !== 'projetos') navegarGestor('projetos');
   else { pjRenderizar(); window.scrollTo(0, 0); }
 }
 
 function pjVoltarLista() {
-  if (location.hash.startsWith('#projeto/')) history.pushState(null, '', location.pathname + location.search);
+  if (location.hash.startsWith('#projeto/') || location.hash.startsWith('#plano/')) history.pushState(null, '', location.pathname + location.search);
   pjAtual = null;
+  pjPlanoAtual = null;
   pjRenderizar();
   window.scrollTo(0, 0);
 }
@@ -159,8 +167,11 @@ function pjVoltarLista() {
 window.addEventListener('popstate', () => {
   if (!usuarioLogado) return;
   const id = (location.hash.match(/^#projeto\/([\w-]{1,64})$/) || [])[1];
-  if (id && abaPermitida('projetos')) { pjAtual = id; if (abaAtual !== 'projetos') navegarGestor('projetos'); else pjRenderizar(); }
-  else if (abaAtual === 'projetos' && pjAtual) { pjAtual = null; pjRenderizar(); }
+  const idPlano = (location.hash.match(/^#plano\/([\w-]{1,64})$/) || [])[1];
+  if ((id || idPlano) && abaPermitida('projetos')) {
+    pjAtual = id || null; pjPlanoAtual = idPlano || null;
+    if (abaAtual !== 'projetos') navegarGestor('projetos'); else pjRenderizar();
+  } else if (abaAtual === 'projetos' && (pjAtual || pjPlanoAtual)) { pjAtual = null; pjPlanoAtual = null; pjRenderizar(); }
 });
 
 // Recarga automática (tempo-real.js): redesenha sem atrapalhar quem está digitando
@@ -181,7 +192,8 @@ function pjRenderizar() {
     return;
   }
   const p = pjAtual && projetos.find(x => x.id === pjAtual);
-  secao.innerHTML = p ? pjHtmlPagina(p) : pjHtmlLista();
+  const pl = !p && pjPlanoAtual && planos.find(x => x.id === pjPlanoAtual);
+  secao.innerHTML = p ? pjHtmlPagina(p) : (pl ? pjHtmlPlano(pl) : pjHtmlLista());
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +226,8 @@ function pjHtmlLista() {
 
   const grupos = [...planos.map(pl => ({ id: pl.id, nome: pl.nome, tipo: pl.tipo })), { id: 'sem', nome: 'Sem plano', tipo: null }]
     .map(g => ({ ...g, itens: visiveis.filter(p => (p.planoId || 'sem') === g.id) }))
-    .filter(g => g.itens.length);
+    // Plano recém-criado (sem projetos) continua aparecendo, para abrir e cadastrar
+    .filter(g => g.itens.length || (g.id !== 'sem' && !termos.length && (pjFiltro.plano === 'todos' || pjFiltro.plano === g.id)));
 
   const sel = 'border border-neutral-300 rounded p-1.5 text-xs font-medium outline-none focus:ring-1 focus:ring-red-600 bg-white';
   return `
@@ -224,7 +237,9 @@ function pjHtmlLista() {
           <h2 class="text-lg font-black text-neutral-900">Projetos</h2>
           <p class="text-xs text-neutral-500">Cada projeto tem uma página com cronograma, atividades, equipe, orçamento e indicadores.</p>
         </div>
-        ${pode('projetos.inserir') ? '<button type="button" onclick="abrirModalNovoProjeto()" class="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">+ Novo projeto</button>' : ''}
+        ${pode('projetos.inserir') ? `<div class="flex flex-wrap gap-2">
+          <button type="button" onclick="pjAbrirFormPlano(null)" class="px-3 py-1.5 border border-neutral-300 hover:bg-neutral-100 rounded text-xs font-bold">+ Novo plano</button>
+          <button type="button" onclick="abrirModalNovoProjeto()" class="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">+ Novo projeto</button></div>` : ''}
       </div>
       <div class="flex flex-wrap items-end gap-3">
         <label class="text-[11px] font-bold uppercase text-neutral-600">Plano<br>
@@ -256,9 +271,11 @@ function pjHtmlLista() {
       <section class="space-y-3">
         <div class="flex items-end justify-between gap-2 border-b-2 border-neutral-900 pb-1">
           <h3 class="text-base font-black uppercase tracking-wide text-neutral-900">${escaparHtml(g.nome)}</h3>
-          ${g.tipo ? `<span class="text-[11px] font-bold text-neutral-500">Plano ${PJ_TIPOS_PLANO[g.tipo]} · ${g.itens.length} projeto(s)</span>` : ''}
+          ${g.tipo ? `<span class="flex flex-wrap items-center gap-3"><span class="text-[11px] font-bold text-neutral-500">Plano ${PJ_TIPOS_PLANO[g.tipo]} · ${g.itens.length} ${g.tipo === 'digital' ? 'programa(s)' : 'projeto(s)'}</span>
+            <button type="button" onclick="pjAbrirPlano('${g.id}')" class="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-bold hover:bg-neutral-100">Abrir plano →</button></span>` : ''}
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>
+        ${g.itens.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>`
+          : `<p class="text-xs text-neutral-400">Nenhum ${g.tipo === 'digital' ? 'programa' : 'projeto'} ainda. Use "Abrir plano" para cadastrar.</p>`}
       </section>`).join('') || '<p class="text-xs text-neutral-400 py-6 text-center">Nenhum projeto no filtro escolhido.</p>'}`;
 }
 
@@ -328,9 +345,12 @@ function pjHtmlPagina(p) {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${pjSeloHtml(c.selo, true)}
-          ${pode('projetos.alterar') ? `<button type="button" onclick="pjAbrirEdicao('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Editar plano e datas</button>` : ''}
+          ${pode('projetos.alterar') ? (plano && plano.tipo === 'digital'
+            ? `<button type="button" onclick="pjAbrirFormPrograma('${p.planoId}', '${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Editar programa</button>`
+            : `<button type="button" onclick="pjAbrirEdicao('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Editar plano e datas</button>`) : ''}
         </div>
       </div>
+      ${plano && plano.tipo === 'digital' ? pjHtmlLinhaPrograma(p) : ''}
       ${c.motivos.length ? `<ul class="text-[11px] text-neutral-700 space-y-0.5">${c.motivos.map(m => `<li>• ${escaparHtml(m)}</li>`).join('')}</ul>` : ''}
       ${!c.fim && c.sugerido.fim ? `<p class="text-[11px] text-neutral-500">Pelas atividades, o projeto vai de ${pjData(c.sugerido.inicio)} a ${pjData(c.sugerido.fim)}.${pode('projetos.alterar') ? ' Use "Editar plano e datas" para definir o cronograma.' : ''}</p>` : ''}
       <nav class="flex flex-wrap gap-1.5 pt-2 border-t border-neutral-100" aria-label="Seções do projeto">
@@ -850,4 +870,317 @@ function pjHtmlPaginaParticipante(m) {
           </div>`).join('')}</div>` : '<p class="text-xs text-neutral-400">Ninguém na equipe ainda.</p>'}
       </div>
     </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// Planos e programas (plano de mídias digitais) — tudo cadastrado aqui, sem código por ano
+// ---------------------------------------------------------------------------
+const PJ_FREQUENCIAS = {
+  semanal: 'Semanal', quinzenal: 'Quinzenal', mensal: 'Mensal', por_mes: 'Vezes por mês', serie: 'Série (nº de episódios)', livre: 'Sob demanda'
+};
+
+function pjTextoFrequencia(p) {
+  if (!p.frequencia) return '—';
+  if (p.frequencia === 'por_mes') return `${p.frequenciaQtd || '?'}x por mês`;
+  if (p.frequencia === 'serie') return `Série de ${p.frequenciaQtd || '?'} episódio(s)`;
+  return PJ_FREQUENCIAS[p.frequencia] || p.frequencia;
+}
+
+function pjChipsCanais(canais) {
+  return (canais || []).map(c => `<span class="inline-flex px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[10px] font-bold text-neutral-700 whitespace-nowrap">${escaparHtml(c.rede)}${c.formato ? ` · ${escaparHtml(c.formato)}` : ''}</span>`).join(' ');
+}
+
+function pjHtmlLinhaPrograma(p) {
+  const pe = pilaresEditoriais.find(x => x.id === p.pilarEditorialId);
+  return `
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-700">
+      <span>Pilar editorial: <strong class="text-neutral-900">${pe ? escaparHtml(pe.nome) : '—'}</strong></span>
+      <span>Frequência: <strong class="text-neutral-900">${pjTextoFrequencia(p)}</strong></span>
+      <span class="flex flex-wrap gap-1">${pjChipsCanais(p.canais) || '<span class="text-neutral-400">sem canais</span>'}</span>
+    </div>
+    ${p.descricao ? `<p class="text-[11px] text-neutral-600 whitespace-pre-line">${escaparHtml(p.descricao)}</p>` : ''}`;
+}
+
+function pjAbrirPlano(id) {
+  if (location.hash !== `#plano/${id}`) history.pushState(null, '', `#plano/${id}`);
+  pjPlanoAtual = id;
+  pjAtual = null;
+  if (abaAtual !== 'projetos') navegarGestor('projetos');
+  else { pjRenderizar(); window.scrollTo(0, 0); }
+}
+
+function pjHtmlPlano(pl) {
+  const doPlano = projetos.filter(p => p.planoId === pl.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const digital = pl.tipo === 'digital';
+  const alterar = pode('projetos.alterar'), inserir = pode('projetos.inserir');
+  const pes = pilaresEditoriais.filter(x => x.plano_id === pl.id).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const somaMetas = pes.reduce((s, x) => s + Number(x.meta_pct || 0), 0);
+  const btn = (rot, acao, cls = 'border border-neutral-300 hover:bg-neutral-100') => `<button type="button" onclick="${acao}" class="px-3 py-1.5 rounded text-xs font-bold ${cls}">${rot}</button>`;
+  const th = 'py-1.5 pr-2';
+
+  const pilaresHtml = digital ? `
+    <section class="space-y-2">
+      ${pjTitulo('Pilares editoriais', 'Meta de participação de cada pilar no conteúdo do plano')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <p class="text-[11px] ${Math.round(somaMetas) === 100 ? 'text-neutral-600' : 'text-amber-700 font-bold'}">Soma das metas: ${relFmtPct(somaMetas)}${Math.round(somaMetas) === 100 ? '' : ' (o ideal é 100%)'}</p>
+          ${alterar ? btn('+ Pilar editorial', `pjAbrirFormPilarEd('${pl.id}', null)`) : ''}
+        </div>
+        ${pes.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+          <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr><th class="${th}">Pilar</th><th class="${th} text-right">Meta</th><th class="${th} text-right">Programas</th><th></th></tr></thead>
+          <tbody class="divide-y divide-neutral-100">${pes.map(x => `
+            <tr><td class="${th} font-bold text-neutral-900">${escaparHtml(x.nome)}</td>
+              <td class="${th} text-right">${relFmtPct(Number(x.meta_pct))}</td>
+              <td class="${th} text-right">${doPlano.filter(p => p.pilarEditorialId === x.id).length}</td>
+              <td class="py-1.5 text-right whitespace-nowrap">${alterar ? `<button type="button" onclick="pjAbrirFormPilarEd('${pl.id}', '${x.id}')" class="text-[11px] font-bold text-neutral-700 hover:underline">Editar</button>
+                <button type="button" onclick="pjExcluirPilarEd('${x.id}')" class="ml-2 text-[11px] font-bold text-red-700 hover:underline">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="text-xs text-neutral-400">Nenhum pilar editorial cadastrado.</p>'}
+      </div>
+    </section>` : '';
+
+  const linhaProjeto = p => {
+    const pe = pilaresEditoriais.find(x => x.id === p.pilarEditorialId);
+    return `
+      <tr class="hover:bg-neutral-50">
+        <td class="${th}"><button type="button" onclick="pjAbrirProjeto('${p.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${escaparHtml(p.nome)}</button></td>
+        ${digital ? `<td class="${th}">${pe ? escaparHtml(pe.nome) : '—'}</td><td class="${th} whitespace-nowrap">${pjTextoFrequencia(p)}</td><td class="${th}"><div class="flex flex-wrap gap-1">${pjChipsCanais(p.canais)}</div></td>` : ''}
+        <td class="${th} whitespace-nowrap">${p.dataInicio || p.dataFim ? `${pjData(p.dataInicio && dataDeISO(p.dataInicio))} → ${pjData(p.dataFim && dataDeISO(p.dataFim))}` : '—'}</td>
+        <td class="${th}">${PJ_SITUACOES[p.situacao] || p.situacao}</td>
+        <td class="py-1.5 text-right">${alterar ? `<button type="button" onclick="${digital ? `pjAbrirFormPrograma('${pl.id}', '${p.id}')` : `pjAbrirEdicao('${p.id}')`}" class="text-[11px] font-bold text-neutral-700 hover:underline">Editar</button>` : ''}</td>
+      </tr>`;
+  };
+
+  return `
+    <button type="button" onclick="pjVoltarLista()" class="text-xs font-bold text-neutral-600 hover:text-red-600">← Todos os projetos</button>
+    <div class="glass-card rounded-xl border border-neutral-200 p-4 space-y-2">
+      <div class="flex flex-wrap justify-between items-start gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">Plano ${PJ_TIPOS_PLANO[pl.tipo]} · ${pl.ano} · ${pl.controla_orcamento ? 'com orçamento por pilar' : 'sem verba prévia (despesas lançadas conforme surgem)'}</p>
+          <h2 class="text-xl font-black text-neutral-900 break-words">${escaparHtml(pl.nome)}</h2>
+          ${pl.descricao ? `<p class="text-xs text-neutral-600 mt-1 whitespace-pre-line">${escaparHtml(pl.descricao)}</p>` : ''}
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${alterar ? btn('Editar plano', `pjAbrirFormPlano('${pl.id}')`) : ''}
+          ${inserir ? btn('Copiar para outro ano', `pjDuplicarPlano('${pl.id}')`) : ''}
+        </div>
+      </div>
+    </div>
+    ${pilaresHtml}
+    <section class="space-y-2 pb-6">
+      ${pjTitulo(digital ? 'Programas' : 'Projetos', digital ? 'Quadros e programas do plano: entram e saem ao longo do ano' : 'Projetos do plano')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+        ${inserir ? `<div class="flex justify-end">${digital ? btn('+ Novo programa', `pjAbrirFormPrograma('${pl.id}', null)`, 'bg-black hover:bg-neutral-800 text-white') : btn('+ Novo projeto', 'abrirModalNovoProjeto()', 'bg-black hover:bg-neutral-800 text-white')}</div>` : ''}
+        ${doPlano.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+          <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+            <th class="${th}">${digital ? 'Programa' : 'Projeto'}</th>${digital ? `<th class="${th}">Pilar editorial</th><th class="${th}">Frequência</th><th class="${th}">Canais</th>` : ''}
+            <th class="${th}">Período</th><th class="${th}">Situação</th><th></th></tr></thead>
+          <tbody class="divide-y divide-neutral-100">${doPlano.filter(p => p.situacao === 'ativo').map(linhaProjeto).join('')}${doPlano.filter(p => p.situacao !== 'ativo').map(linhaProjeto).join('')}</tbody></table></div>`
+          : `<p class="text-xs text-neutral-400">Nenhum ${digital ? 'programa' : 'projeto'} neste plano ainda.</p>`}
+      </div>
+    </section>`;
+}
+
+// --- Janela genérica do módulo ---
+function pjModal(html) {
+  let modal = pjEl('modalPjEdicao');
+  if (!modal) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="modalPjEdicao" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4"></div>');
+    modal = pjEl('modalPjEdicao');
+  }
+  modal.innerHTML = `<div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl border-t-4 border-red-600 max-h-[92vh] overflow-y-auto custom-scrollbar">${html}</div>`;
+  modal.classList.remove('hidden');
+}
+const pjFecharModal = () => { const m = pjEl('modalPjEdicao'); if (m) m.classList.add('hidden'); };
+const PJ_CAMPO = 'w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600 bg-white';
+const pjRotulo = (para, texto) => `<label for="${para}" class="block text-xs font-bold uppercase text-neutral-700 mb-1">${texto}</label>`;
+const pjBotoesForm = rotulo => `<div class="flex justify-end gap-2 pt-3 border-t border-neutral-100">
+  <button type="button" onclick="pjFecharModal()" class="px-3 py-1.5 border rounded text-xs font-bold">Cancelar</button>
+  <button type="submit" class="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">${rotulo}</button></div>`;
+
+// --- Plano ---
+function pjAbrirFormPlano(id) {
+  if (!usuarioPodeGerir(id ? 'projetos.alterar' : 'projetos.inserir')) return;
+  const pl = id ? planos.find(x => x.id === id) : null;
+  pjModal(`
+    <h3 class="text-base font-black text-neutral-900 mb-4">${pl ? 'Editar plano' : 'Novo plano'}</h3>
+    <form onsubmit="pjSalvarPlano(event, ${pl ? `'${pl.id}'` : 'null'})" class="space-y-3">
+      <div>${pjRotulo('pjPlNome', 'Nome *')}<input id="pjPlNome" required maxlength="120" value="${pjAttr(pl ? pl.nome : '')}" placeholder="Ex: Redes Sociais 2028" class="${PJ_CAMPO}"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>${pjRotulo('pjPlTipo', 'Tipo *')}<select id="pjPlTipo" class="${PJ_CAMPO}">${Object.entries(PJ_TIPOS_PLANO).map(([v, r]) => `<option value="${v}" ${pl && pl.tipo === v ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+        <div>${pjRotulo('pjPlAno', 'Ano *')}<input id="pjPlAno" type="number" min="2020" max="2100" required value="${pl ? pl.ano : new Date().getFullYear() + 1}" class="${PJ_CAMPO}"></div>
+      </div>
+      <label class="flex items-start gap-2 text-xs text-neutral-800"><input id="pjPlOrcamento" type="checkbox" ${!pl || pl.controla_orcamento ? 'checked' : ''} class="mt-0.5 accent-red-600">
+        <span><strong>Controla orçamento por pilar</strong><span class="block text-[11px] text-neutral-500">Desmarque quando não há verba definida: as despesas são lançadas conforme surgem, sem alerta de estouro.</span></span></label>
+      <div>${pjRotulo('pjPlDescricao', 'Descrição')}<textarea id="pjPlDescricao" rows="3" maxlength="2000" class="${PJ_CAMPO}">${escaparHtml(pl ? pl.descricao || '' : '')}</textarea></div>
+      ${pjBotoesForm(pl ? 'Salvar' : 'Criar plano')}
+    </form>`);
+  pjEl('pjPlNome').focus();
+}
+
+async function pjSalvarPlano(e, id) {
+  e.preventDefault();
+  if (!usuarioPodeGerir(id ? 'projetos.alterar' : 'projetos.inserir')) return;
+  const dados = {
+    nome: pjEl('pjPlNome').value.trim(), tipo: pjEl('pjPlTipo').value, ano: Number(pjEl('pjPlAno').value),
+    controla_orcamento: pjEl('pjPlOrcamento').checked, descricao: pjEl('pjPlDescricao').value.trim() || null
+  };
+  await comBotaoOcupado(e, async () => {
+    const q = id ? clienteSupabase.from('planos').update(dados).eq('id', id).select('id')
+      : clienteSupabase.from('planos').insert({ ...dados, ordem: Math.max(0, ...planos.map(x => x.ordem || 0)) + 1 }).select('id');
+    const { data, error } = await q;
+    if (error || !data || !data.length) { notificar(`Não foi possível salvar o plano: ${error ? (error.code === '23505' ? 'já existe um plano com esse nome.' : mensagemErro(error)) : 'sem permissão.'}`, 'erro'); return; }
+    pjFecharModal();
+    notificar(id ? 'Plano atualizado.' : `Plano "${dados.nome}" criado.`);
+    await recarregarDados();
+    if (!id) pjAbrirPlano(data[0].id); else pjRenderizar();
+  });
+}
+
+async function pjDuplicarPlano(id) {
+  if (!usuarioPodeGerir('projetos.inserir')) return;
+  const pl = planos.find(x => x.id === id);
+  if (!pl) return;
+  const ano = pl.ano + 1;
+  const r = await abrirDialogo({
+    titulo: 'Copiar plano para outro ano',
+    mensagem: `Cria um plano novo a partir de "${pl.nome}", com os pilares editoriais, os ${pl.tipo === 'digital' ? 'programas' : 'projetos'} ativos (datas avançadas para ${ano}) e os pilares de orçamento com os mesmos valores, para você ajustar. Atividades, despesas e KPIs não são copiados.\n\nNome do novo plano:`,
+    campoTexto: { rotulo: 'Nome do novo plano *', placeholder: pl.nome.replace(/\d{4}/, String(ano)), obrigatorio: true },
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: `Copiar para ${ano}`, valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { data, error } = await clienteSupabase.rpc('duplicar_plano', { p_origem: id, p_nome: r.texto, p_ano: ano });
+  if (error) { notificar(`Não foi possível copiar: ${error.code === '23505' ? 'já existe um plano com esse nome.' : mensagemErro(error)}`, 'erro'); return; }
+  notificar(`Plano "${r.texto}" criado para ${ano}.`);
+  await recarregarDados();
+  pjAbrirPlano(data);
+}
+
+// --- Pilar editorial ---
+function pjAbrirFormPilarEd(planoId, id) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const x = id ? pilaresEditoriais.find(p => p.id === id) : null;
+  pjModal(`
+    <h3 class="text-base font-black text-neutral-900 mb-4">${x ? 'Editar pilar editorial' : 'Novo pilar editorial'}</h3>
+    <form onsubmit="pjSalvarPilarEd(event, '${planoId}', ${x ? `'${x.id}'` : 'null'})" class="space-y-3">
+      <div>${pjRotulo('pjPeNome', 'Nome *')}<input id="pjPeNome" required maxlength="120" value="${pjAttr(x ? x.nome : '')}" placeholder="Ex: Conhecimento técnico" class="${PJ_CAMPO}"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>${pjRotulo('pjPeMeta', 'Meta de participação (%)')}<input id="pjPeMeta" type="number" min="0" max="100" step="0.5" value="${x ? Number(x.meta_pct) : 0}" class="${PJ_CAMPO}"></div>
+        <div>${pjRotulo('pjPeOrdem', 'Ordem')}<input id="pjPeOrdem" type="number" min="0" max="999" value="${x ? x.ordem : pilaresEditoriais.filter(p => p.plano_id === planoId).length + 1}" class="${PJ_CAMPO}"></div>
+      </div>
+      ${pjBotoesForm(x ? 'Salvar' : 'Adicionar')}
+    </form>`);
+  pjEl('pjPeNome').focus();
+}
+
+async function pjSalvarPilarEd(e, planoId, id) {
+  e.preventDefault();
+  const dados = { nome: pjEl('pjPeNome').value.trim(), meta_pct: Number(pjEl('pjPeMeta').value || 0), ordem: Number(pjEl('pjPeOrdem').value || 0) };
+  if (!(dados.meta_pct >= 0 && dados.meta_pct <= 100)) { notificar('A meta deve ficar entre 0% e 100%.', 'erro'); return; }
+  await comBotaoOcupado(e, async () => {
+    const q = id ? clienteSupabase.from('plano_pilares_editoriais').update(dados).eq('id', id).select('id')
+      : clienteSupabase.from('plano_pilares_editoriais').insert({ ...dados, plano_id: planoId }).select('id');
+    const { data, error } = await q;
+    if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? (error.code === '23505' ? 'já existe um pilar com esse nome no plano.' : mensagemErro(error)) : 'sem permissão.'}`, 'erro'); return; }
+    pjFecharModal();
+    notificar('Pilar editorial salvo.');
+    await pjCarregarPlanos();
+    pjRenderizar();
+  });
+}
+
+async function pjExcluirPilarEd(id) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const x = pilaresEditoriais.find(p => p.id === id);
+  if (!x) return;
+  const usados = projetos.filter(p => p.pilarEditorialId === id).length;
+  const r = await abrirDialogo({
+    titulo: 'Excluir pilar editorial?',
+    mensagem: `"${x.nome}" sai do plano.${usados ? ` Os ${usados} programa(s) ligados a ele ficam sem pilar editorial (dá para escolher outro depois).` : ''}`,
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { error } = await clienteSupabase.from('plano_pilares_editoriais').delete().eq('id', id);
+  if (error) { notificar(`Não foi possível excluir: ${mensagemErro(error)}`, 'erro'); return; }
+  notificar('Pilar editorial excluído.');
+  await recarregarDados();
+  pjRenderizar();
+}
+
+// --- Programa ---
+function pjOpcoesLista(lista, atual) {
+  const nomes = typeof cadNomes === 'function' ? cadNomes(lista) : [];
+  const todos = atual && !nomes.includes(atual) ? [...nomes, atual] : nomes;
+  return '<option value="">Selecione...</option>' + todos.map(n => `<option value="${pjAttr(n)}" ${n === atual ? 'selected' : ''}>${escaparHtml(n)}</option>`).join('');
+}
+
+function pjLinhaCanal(c = {}) {
+  return `<div class="flex gap-2 items-center" data-pj-canal>
+    <select aria-label="Rede" data-pj-rede class="${PJ_CAMPO}">${pjOpcoesLista('conteudo_rede', c.rede)}</select>
+    <select aria-label="Formato" data-pj-formato class="${PJ_CAMPO}">${pjOpcoesLista('conteudo_formato', c.formato)}</select>
+    <button type="button" onclick="this.closest('[data-pj-canal]').remove()" aria-label="Remover canal" class="px-2 text-neutral-500 hover:text-red-700 text-base leading-none">×</button>
+  </div>`;
+}
+
+function pjAtualizarCampoQtd() {
+  const f = pjEl('pjPrFreq').value;
+  pjEl('pjPrBlocoQtd').classList.toggle('hidden', f !== 'por_mes' && f !== 'serie');
+  pjEl('pjPrQtdRotulo').textContent = f === 'serie' ? 'Nº de episódios *' : 'Vezes por mês *';
+  pjEl('pjPrQtd').required = f === 'por_mes' || f === 'serie';
+}
+
+function pjAbrirFormPrograma(planoId, id) {
+  if (!usuarioPodeGerir(id ? 'projetos.alterar' : 'projetos.inserir')) return;
+  const pl = planos.find(x => x.id === planoId);
+  const p = id ? projetos.find(x => x.id === id) : null;
+  const pes = pilaresEditoriais.filter(x => x.plano_id === planoId).sort((a, b) => a.ordem - b.ordem);
+  const inicioPadrao = pl ? `${pl.ano}-01-01` : '', fimPadrao = pl ? `${pl.ano}-12-31` : '';
+  pjModal(`
+    <h3 class="text-base font-black text-neutral-900">${p ? 'Editar programa' : 'Novo programa'}</h3>
+    <p class="text-xs text-neutral-500 mb-4">${pl ? escaparHtml(pl.nome) : ''}</p>
+    <form onsubmit="pjSalvarPrograma(event, '${planoId}', ${p ? `'${p.id}'` : 'null'})" class="space-y-3">
+      <div>${pjRotulo('pjPrNome', 'Nome *')}<input id="pjPrNome" required maxlength="200" value="${pjAttr(p ? p.nome : '')}" placeholder="Ex: De Olho na Peça" class="${PJ_CAMPO}"></div>
+      <div>${pjRotulo('pjPrDescricao', 'Descrição')}<textarea id="pjPrDescricao" rows="2" maxlength="2000" class="${PJ_CAMPO}">${escaparHtml(p ? p.descricao : '')}</textarea></div>
+      <div>${pjRotulo('pjPrPilar', 'Pilar editorial')}<select id="pjPrPilar" class="${PJ_CAMPO}"><option value="">Sem pilar</option>${pes.map(x => `<option value="${x.id}" ${p && p.pilarEditorialId === x.id ? 'selected' : ''}>${escaparHtml(x.nome)} (${relFmtPct(Number(x.meta_pct))})</option>`).join('')}</select></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>${pjRotulo('pjPrFreq', 'Frequência *')}<select id="pjPrFreq" required onchange="pjAtualizarCampoQtd()" class="${PJ_CAMPO}">${Object.entries(PJ_FREQUENCIAS).map(([v, r]) => `<option value="${v}" ${(p ? p.frequencia : 'semanal') === v ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+        <div id="pjPrBlocoQtd"><label id="pjPrQtdRotulo" for="pjPrQtd" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Quantidade</label><input id="pjPrQtd" type="number" min="1" max="365" value="${p && p.frequenciaQtd ? p.frequenciaQtd : ''}" class="${PJ_CAMPO}"></div>
+      </div>
+      <div>
+        <p class="block text-xs font-bold uppercase text-neutral-700 mb-1">Canais (rede e formato)</p>
+        <div id="pjPrCanais" class="space-y-2">${(p && p.canais.length ? p.canais : [{}]).map(pjLinhaCanal).join('')}</div>
+        <button type="button" onclick="pjEl('pjPrCanais').insertAdjacentHTML('beforeend', pjLinhaCanal())" class="mt-2 px-3 py-1 border border-dashed border-neutral-400 rounded text-[11px] font-bold text-neutral-700 hover:bg-neutral-50 w-full">+ Canal</button>
+        <p class="text-[10px] text-neutral-500 mt-1">Redes e formatos vêm de Admin → Cadastros → Conteúdo digital.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>${pjRotulo('pjPrInicio', 'Início')}<input id="pjPrInicio" type="date" value="${pjAttr(p ? p.dataInicio || '' : inicioPadrao)}" class="${PJ_CAMPO}"></div>
+        <div>${pjRotulo('pjPrFim', 'Fim')}<input id="pjPrFim" type="date" value="${pjAttr(p ? p.dataFim || '' : fimPadrao)}" class="${PJ_CAMPO}"></div>
+      </div>
+      <div>${pjRotulo('pjPrSituacao', 'Situação')}<select id="pjPrSituacao" class="${PJ_CAMPO}">${Object.entries(PJ_SITUACOES).map(([v, r]) => `<option value="${v}" ${(p ? p.situacao : 'ativo') === v ? 'selected' : ''}>${r}</option>`).join('')}</select>
+        <p class="text-[10px] text-neutral-500 mt-1">Para tirar um programa do ar, marque "Encerrado" e ajuste o fim: o histórico de peças e resultados continua.</p></div>
+      ${pjBotoesForm(p ? 'Salvar' : 'Criar programa')}
+    </form>`);
+  pjAtualizarCampoQtd();
+  pjEl('pjPrNome').focus();
+}
+
+async function pjSalvarPrograma(e, planoId, id) {
+  e.preventDefault();
+  if (!usuarioPodeGerir(id ? 'projetos.alterar' : 'projetos.inserir')) return;
+  const canais = [...document.querySelectorAll('#pjPrCanais [data-pj-canal]')]
+    .map(l => ({ rede: l.querySelector('[data-pj-rede]').value, formato: l.querySelector('[data-pj-formato]').value }))
+    .filter(c => c.rede);
+  const dados = {
+    plano_id: planoId, nome: pjEl('pjPrNome').value.trim(), descricao: pjEl('pjPrDescricao').value.trim(),
+    pilar_editorial_id: pjEl('pjPrPilar').value, frequencia: pjEl('pjPrFreq').value, frequencia_qtd: pjEl('pjPrQtd').value,
+    canais, data_inicio: pjEl('pjPrInicio').value, data_fim: pjEl('pjPrFim').value, situacao: pjEl('pjPrSituacao').value
+  };
+  if (dados.data_inicio && dados.data_fim && dados.data_fim < dados.data_inicio) { notificar('O fim não pode ser antes do início.', 'erro'); return; }
+  await comBotaoOcupado(e, async () => {
+    const { data, error } = await clienteSupabase.rpc('salvar_programa', { p_id: id, p_dados: dados });
+    if (error) { notificar(`Não foi possível salvar o programa: ${error.code === '23505' ? 'já existe um programa com esse nome neste plano.' : mensagemErro(error)}`, 'erro'); return; }
+    pjFecharModal();
+    notificar(id ? 'Programa atualizado.' : `Programa "${dados.nome}" criado, com o pilar "Despesas de produção" para lançar os gastos.`);
+    await recarregarDados();
+    pjRenderizar();
+  });
 }
