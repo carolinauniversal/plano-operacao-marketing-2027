@@ -18,8 +18,14 @@ const PJ_SELO = {
 };
 
 let planos = [];
+let projetoMembros = [];                  // participantes definidos pela gestão (projeto_membros)
+let pjMeus = [];                          // visão do participante: meus_projetos() (sem as atividades dos colegas)
+let pjMeusErro = '';
 let pjAtual = null;                       // id do projeto aberto (null = lista)
 const pjFiltro = { plano: 'todos', situacao: 'ativos', busca: '' };
+
+// Quem não vê todos os projetos, mas participa de alguns (ex.: colaboradores)
+const pjModoParticipante = () => !pode('projetos.ver') && pode('meus_projetos.ver');
 
 const pjEl = id => document.getElementById(id);
 const pjDia = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -28,8 +34,15 @@ const pjData = d => d ? d.toLocaleDateString('pt-BR') : '—';
 const pjAttr = s => escaparHtml(String(s == null ? '' : s));
 
 async function pjCarregarPlanos() {
-  const { data, error } = await clienteSupabase.from('planos').select('*').order('ordem');
-  planos = error ? [] : (data || []);
+  const [rp, rm, rmeus] = await Promise.all([
+    clienteSupabase.from('planos').select('*').order('ordem'),
+    pode('projetos.ver') ? clienteSupabase.from('projeto_membros').select('projeto_id,usuario_id,criado_em') : Promise.resolve({ data: [] }),
+    pjModoParticipante() ? clienteSupabase.rpc('meus_projetos') : Promise.resolve({ data: [] })
+  ]);
+  planos = rp.error ? [] : (rp.data || []);
+  projetoMembros = rm.error ? [] : (rm.data || []);
+  pjMeus = rmeus.error ? [] : (rmeus.data || []);
+  pjMeusErro = rmeus.error ? mensagemErro(rmeus.error) : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +137,8 @@ function pjResumo(p) {
 // ---------------------------------------------------------------------------
 function pjAbrir() {
   const id = (location.hash.match(/^#projeto\/([\w-]{1,64})$/) || [])[1];
-  pjAtual = id && projetos.some(p => p.id === id) ? id : null;
+  const lista = pjModoParticipante() ? pjMeus : projetos;
+  pjAtual = id && lista.some(p => p.id === id) ? id : null;
   pjRenderizar();
 }
 
@@ -161,6 +175,11 @@ function pjAoAtualizarDados() {
 function pjRenderizar() {
   const secao = pjEl('gestor-secao-projetos');
   if (!secao || !usuarioLogado) return;
+  if (pjModoParticipante()) {
+    const m = pjAtual && pjMeus.find(x => x.id === pjAtual);
+    secao.innerHTML = m ? pjHtmlPaginaParticipante(m) : pjHtmlListaParticipante();
+    return;
+  }
   const p = pjAtual && projetos.find(x => x.id === pjAtual);
   secao.innerHTML = p ? pjHtmlPagina(p) : pjHtmlLista();
 }
@@ -347,9 +366,12 @@ function pjHtmlCronograma(p, c) {
   const agora = new Date();
   const inicioDe = t => t.previsaoInicio ? new Date(t.previsaoInicio) : (t.criadoEm ? new Date(t.criadoEm) : terminoEsperado(t));
   const linhas = [];
-  c.doProj.filter(t => !t.tarefaPaiId).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(t => {
-    linhas.push({ t, sub: false });
-    subsDe(t.id).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(s => linhas.push({ t: s, sub: true }));
+  // Principais com as subatividades logo abaixo; uma subatividade cuja principal não está na lista
+  // (ex.: na visão do colaborador, a principal é de um colega) aparece sozinha
+  const ids = new Set(c.doProj.map(t => t.id));
+  c.doProj.filter(t => !t.tarefaPaiId || !ids.has(t.tarefaPaiId)).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(t => {
+    linhas.push({ t, sub: !!t.tarefaPaiId });
+    if (!t.tarefaPaiId) subsDe(t.id).filter(s => ids.has(s.id)).sort((a, b) => inicioDe(a) - inicioDe(b)).forEach(s => linhas.push({ t: s, sub: true }));
   });
   if (!linhas.length) {
     return `<section id="pj-sec-cronograma" class="scroll-mt-24 space-y-2">${pjTitulo('Cronograma', 'Linha do tempo das atividades')}
@@ -500,7 +522,8 @@ function pjHtmlEquipe(p, c) {
   return `
     <section id="pj-sec-equipe" class="scroll-mt-24 space-y-2">
       ${pjTitulo('Equipe', 'Quem trabalha no projeto e quanto')}
-      <div class="bg-white rounded-xl border border-neutral-200 p-4">
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-4">
+        ${pjHtmlParticipantes(p, ids)}
         ${ids.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
           <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
             <th class="py-1.5 pr-2">Pessoa</th><th class="py-1.5 pr-2">Agora</th><th class="py-1.5 pr-2 text-right">Em aberto</th><th class="py-1.5 pr-2 text-right">Horas no projeto</th>
@@ -510,6 +533,79 @@ function pjHtmlEquipe(p, c) {
           : '<p class="text-xs text-neutral-400">Ninguém trabalhando neste projeto ainda.</p>'}
       </div>
     </section>`;
+}
+
+// --- Participantes (quem enxerga o projeto na visão do colaborador) ---
+function pjHtmlParticipantes(p, idsComAtividade) {
+  const membros = projetoMembros.filter(m => m.projeto_id === p.id).map(m => m.usuario_id);
+  const comAtividade = idsComAtividade.filter(id => !membros.includes(id));
+  const alterar = pode('projetos.alterar');
+  const candidatos = usuarios
+    .filter(u => u.status === 'ativo' && !u.solicitacao_pendente && !membros.includes(u.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const chip = (id, removivel) => `
+    <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-neutral-100 border border-neutral-200 text-[11px] font-bold text-neutral-800">
+      ${escaparHtml(nomeUsuario(id))}
+      ${removivel ? `<button type="button" onclick="pjRemoverMembro('${p.id}', '${id}')" class="text-neutral-500 hover:text-red-700 leading-none" aria-label="Remover ${pjAttr(nomeUsuario(id))} do projeto" title="Remover do projeto">×</button>` : ''}
+    </span>`;
+  return `
+    <div class="space-y-2">
+      <div class="flex flex-wrap justify-between items-end gap-2">
+        <div>
+          <p class="text-xs font-black uppercase text-neutral-800">Participantes</p>
+          <p class="text-[10px] text-neutral-500">Quem participa vê, em "Projetos", o cronograma, a equipe e o total de atividades do projeto, mas não as atividades dos colegas. Quem tem atividade aqui já participa.</p>
+        </div>
+        ${alterar && candidatos.length ? `
+          <form onsubmit="pjAdicionarMembro(event, '${p.id}')" class="flex gap-2">
+            <label for="pjNovoMembro" class="sr-only">Adicionar participante</label>
+            <select id="pjNovoMembro" required class="border border-neutral-300 rounded p-1.5 text-xs outline-none focus:ring-1 focus:ring-red-600 bg-white max-w-[14rem]">
+              <option value="">Adicionar pessoa...</option>
+              ${candidatos.map(u => `<option value="${pjAttr(u.id)}">${escaparHtml(u.nome)}</option>`).join('')}
+            </select>
+            <button type="submit" class="px-3 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">Adicionar</button>
+          </form>` : ''}
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${membros.map(id => chip(id, alterar)).join('')}
+        ${comAtividade.map(id => chip(id, false)).join('')}
+        ${!membros.length && !comAtividade.length ? '<span class="text-xs text-neutral-400">Ninguém participa ainda.</span>' : ''}
+      </div>
+      ${comAtividade.length && membros.length ? '<p class="text-[10px] text-neutral-500">Sem "×": participam porque têm atividade no projeto.</p>' : ''}
+    </div>`;
+}
+
+async function pjRecarregarMembros() {
+  const { data, error } = await clienteSupabase.from('projeto_membros').select('projeto_id,usuario_id,criado_em');
+  if (!error) projetoMembros = data || [];
+}
+
+async function pjAdicionarMembro(e, projetoId) {
+  e.preventDefault();
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const usuarioId = pjEl('pjNovoMembro').value;
+  if (!usuarioId) return;
+  await comBotaoOcupado(e, async () => {
+    const { error } = await clienteSupabase.from('projeto_membros').insert({ projeto_id: projetoId, usuario_id: usuarioId });
+    if (error && error.code !== '23505') { notificar(`Não foi possível adicionar: ${mensagemErro(error)}`, 'erro'); return; }
+    await pjRecarregarMembros();
+    notificar(`${nomeUsuario(usuarioId)} agora participa do projeto.`);
+    pjRenderizar();
+  });
+}
+
+async function pjRemoverMembro(projetoId, usuarioId) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const r = await abrirDialogo({
+    titulo: 'Remover participante?',
+    mensagem: `${nomeUsuario(usuarioId)} deixa de ver este projeto em "Projetos", a menos que tenha atividades nele. As atividades da pessoa não mudam.`,
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Remover', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const { error } = await clienteSupabase.from('projeto_membros').delete().eq('projeto_id', projetoId).eq('usuario_id', usuarioId);
+  if (error) { notificar(`Não foi possível remover: ${mensagemErro(error)}`, 'erro'); return; }
+  await pjRecarregarMembros();
+  notificar('Participante removido.');
+  pjRenderizar();
 }
 
 // --- Orçamento e despesas ---
@@ -632,4 +728,126 @@ async function pjSalvarEdicao(e, id) {
     await recarregarDados();
     pjRenderizar();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Visão do participante (colaborador): só as próprias atividades + totais da equipe
+// Dados da equipe vêm de meus_projetos() (números e nomes, nunca as atividades dos colegas)
+// ---------------------------------------------------------------------------
+function pjPrazoTexto(m) {
+  if (!m.data_fim) return '<span class="text-neutral-500">Datas ainda não definidas pela gestão</span>';
+  const fim = pjFimDoDia(dataDeISO(m.data_fim));
+  const dias = pjDiasUteis(pjDia(new Date()), fim);
+  if (new Date() > fim) return '<strong class="text-red-700">O prazo do projeto já terminou</strong>';
+  return `<strong class="text-neutral-900">${dias} dia(s) útil(eis)</strong> até o fim do projeto`;
+}
+
+function pjMinhasDo(projetoId) { return tarefas.filter(t => t.projetoId === projetoId && t.colaboradorId === usuarioLogado.id); }
+
+function pjHtmlListaParticipante() {
+  const cartao = m => {
+    const minhas = pjMinhasDo(m.id);
+    const minhasAbertas = minhas.filter(t => t.status !== 'Concluído').length;
+    const pct = m.total ? Math.round((m.concluidas / m.total) * 100) : 0;
+    const plano = planos.find(pl => pl.id === m.plano_id);
+    return `
+      <button type="button" onclick="pjAbrirProjeto('${m.id}')" class="text-left bg-white rounded-xl border border-neutral-200 hover:border-neutral-900 hover:shadow-md transition p-4 space-y-2.5 min-w-0">
+        <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${plano ? escaparHtml(plano.nome) : 'Projeto'}</p>
+        <h4 class="text-sm font-black text-neutral-900 break-words">${escaparHtml(m.nome)}</h4>
+        <p class="text-[11px] text-neutral-600">${m.data_inicio || m.data_fim ? `${pjData(m.data_inicio && dataDeISO(m.data_inicio))} → ${pjData(m.data_fim && dataDeISO(m.data_fim))} · ` : ''}${pjPrazoTexto(m)}</p>
+        <div>
+          <div class="flex justify-between text-[10px] font-bold text-neutral-600 mb-1"><span>Atividades da equipe concluídas</span><span>${m.concluidas}/${m.total} (${pct}%)</span></div>
+          <div class="h-1.5 rounded bg-neutral-100 overflow-hidden"><div class="h-full bg-neutral-900" style="width:${pct}%"></div></div>
+        </div>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-neutral-600">
+          <span><strong class="text-neutral-900">${minhasAbertas}</strong> minha(s) em aberto</span>
+          <span>${(m.equipe || []).length} na equipe</span>
+          ${m.em_producao ? `<span class="font-bold text-red-700">● ${m.em_producao} em produção agora</span>` : ''}
+        </div>
+      </button>`;
+  };
+  const ativos = pjMeus.filter(m => m.situacao === 'ativo'), outros = pjMeus.filter(m => m.situacao !== 'ativo');
+  return `
+    <div class="glass-card rounded-xl border border-neutral-200 p-4">
+      <h2 class="text-lg font-black text-neutral-900">Meus projetos</h2>
+      <p class="text-xs text-neutral-500">Os projetos de que você participa: cronograma, equipe e as suas atividades em cada um.</p>
+    </div>
+    ${pjMeusErro ? `<p class="text-xs text-red-700">Não foi possível carregar os projetos: ${escaparHtml(pjMeusErro)}</p>` : ''}
+    ${ativos.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${ativos.map(cartao).join('')}</div>`
+      : '<p class="text-xs text-neutral-400 py-6 text-center">Você ainda não participa de nenhum projeto ativo.</p>'}
+    ${outros.length ? `<details><summary class="cursor-pointer text-[11px] font-bold text-neutral-600 hover:text-red-600 select-none">Suspensos e encerrados (${outros.length})</summary>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-3">${outros.map(cartao).join('')}</div></details>` : ''}`;
+}
+
+function pjHtmlPaginaParticipante(m) {
+  const plano = planos.find(pl => pl.id === m.plano_id);
+  const minhas = pjMinhasDo(m.id);
+  const agora = new Date();
+  const fim = m.data_fim ? pjFimDoDia(dataDeISO(m.data_fim)) : null;
+  const abertas = minhas.filter(t => t.status !== 'Concluído');
+  // Cronograma: o período do projeto e as minhas atividades (mesmo desenho da visão da gestão)
+  const c = {
+    ini: m.data_inicio ? dataDeISO(m.data_inicio) : null, fim, previsao: null, doProj: minhas, abertas,
+    naoIniciadas: abertas.filter(t => t.status === 'A Fazer' && !t.iniciadoEm && t.previsaoInicio && new Date(t.previsaoInicio) < agora),
+    alemDoFim: fim ? abertas.filter(t => terminoEsperado(t) > fim) : [],
+    atrasadas: abertas.filter(t => terminoEsperado(t) < agora)
+  };
+  const tile = (rotulo, valor, detalhe, cor = null) => `
+    <div class="bg-white rounded-xl border border-neutral-200 p-3 ${cor ? 'border-l-4' : ''}" ${cor ? `style="border-left-color:${cor}"` : ''}>
+      <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
+      <p class="text-xl font-black text-neutral-900 leading-tight mt-1">${valor}</p>
+      <p class="text-[10px] text-neutral-500">${detalhe}</p>
+    </div>`;
+  const linha = t => `
+    <tr class="hover:bg-neutral-50">
+      <td class="py-1.5 pr-2"><button type="button" onclick="abrirDetalheTarefa('${t.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${t.tarefaPaiId ? '↳ ' : ''}${escaparHtml(t.titulo)}</button>
+        ${c.atrasadas.includes(t) ? '<div class="text-[10px] font-bold text-red-700">▲ atrasada</div>' : (c.naoIniciadas.includes(t) ? '<div class="text-[10px] font-bold text-amber-700">! deveria ter começado</div>' : '')}</td>
+      <td class="py-1.5 pr-2">${badgeStatus(t.status)}</td>
+      <td class="py-1.5 pr-2 whitespace-nowrap">${textoTerminoEsperado(t)}</td>
+      <td class="py-1.5 pr-2 text-right whitespace-nowrap">${fmtHoras(t.tempo_gasto)}</td>
+      <td class="py-1.5 text-right"><div class="flex flex-wrap justify-end gap-1.5">${t.status === 'Concluído' ? '' : botoesAcaoTarefa(t)}</div></td>
+    </tr>`;
+  const equipe = m.equipe || [];
+  return `
+    <button type="button" onclick="pjVoltarLista()" class="text-xs font-bold text-neutral-600 hover:text-red-600">← Meus projetos</button>
+
+    <div class="glass-card rounded-xl border border-neutral-200 p-4 space-y-2">
+      <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${plano ? escaparHtml(plano.nome) : 'Projeto'} · ${PJ_SITUACOES[m.situacao] || 'Ativo'}</p>
+      <h2 class="text-xl font-black text-neutral-900 break-words">${escaparHtml(m.nome)}</h2>
+      <p class="text-xs text-neutral-600">${m.data_inicio || m.data_fim ? `Início <strong class="text-neutral-900">${pjData(c.ini)}</strong> · Fim <strong class="text-neutral-900">${pjData(fim)}</strong> · ` : ''}${pjPrazoTexto(m)}</p>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      ${tile('Minhas atividades', `${abertas.length}<span class="text-sm text-neutral-400"> em aberto</span>`, `${minhas.length - abertas.length} concluída(s) por você`, '#dc2626')}
+      ${tile('Atividades da equipe', m.total, `${m.abertas} em aberto · ${m.concluidas} concluída(s)`)}
+      ${tile('Atrasadas na equipe', m.atrasadas, m.atrasadas ? 'término previsto vencido' : 'nenhum atraso', m.atrasadas ? REL_COR.critico : null)}
+      ${tile('Em produção agora', m.em_producao, `${equipe.length} pessoa(s) na equipe`)}
+    </div>
+
+    ${pjHtmlCronograma({ id: m.id }, c).replace('Linha do tempo das atividades, do início ao término previsto', 'O período do projeto e as suas atividades')}
+
+    <section class="space-y-2">
+      ${pjTitulo('Minhas atividades', 'Neste projeto')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+        <div class="flex justify-end"><button type="button" onclick="pjAbrirKanban('${m.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Abrir no Kanban</button></div>
+        ${minhas.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
+          <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+            <th class="py-1.5 pr-2">Atividade</th><th class="py-1.5 pr-2">Status</th><th class="py-1.5 pr-2">Término previsto</th><th class="py-1.5 pr-2 text-right">Horas</th><th class="py-1.5"></th></tr></thead>
+          <tbody class="divide-y divide-neutral-100">${[...abertas].sort((a, b) => terminoEsperado(a) - terminoEsperado(b)).map(linha).join('')}
+            ${minhas.filter(t => t.status === 'Concluído').map(linha).join('')}</tbody></table></div>`
+          : '<p class="text-xs text-neutral-400">Você ainda não tem atividades neste projeto.</p>'}
+      </div>
+    </section>
+
+    <section class="space-y-2 pb-6">
+      ${pjTitulo('Equipe', 'Quem participa do projeto')}
+      <div class="bg-white rounded-xl border border-neutral-200 p-4">
+        ${equipe.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">${equipe.map(u => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-neutral-200">
+            <div class="min-w-0"><p class="text-xs font-bold text-neutral-900 truncate">${escaparHtml(u.nome)}${u.id === usuarioLogado.id ? ' <span class="text-neutral-400 font-semibold">(você)</span>' : ''}</p>
+              <p class="text-[10px] text-neutral-500 truncate">${escaparHtml(u.cargo || '')}${u.abertas ? ` · ${u.abertas} em aberto` : ''}</p></div>
+            ${u.em_producao ? '<span class="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold text-red-700"><span class="w-2 h-2 rounded-full bg-red-600"></span>Em produção</span>' : ''}
+          </div>`).join('')}</div>` : '<p class="text-xs text-neutral-400">Ninguém na equipe ainda.</p>'}
+      </div>
+    </section>`;
 }
