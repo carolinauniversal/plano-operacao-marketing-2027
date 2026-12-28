@@ -27,7 +27,7 @@
     })();
   </script>
   <!-- Layout: vidro, menu lateral e transições (layout.js) -->
-  <link rel="stylesheet" href="layout.css?v=2027010401">
+  <link rel="stylesheet" href="layout.css?v=2027010801">
 
   <style>
     .custom-scrollbar::-webkit-scrollbar {
@@ -1046,6 +1046,19 @@
       const podeVerFinanceiro = podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver', 'relatorios.ver');
       const podeVerRealocacoes = podeAlgum('orcamento.ver', 'compras.ver', 'relatorios.ver');
       const rpcLista = (nome) => clienteSupabase.rpc(nome).then(({ data, error }) => { if (error) throw error; return data || []; });
+      // Dados dos módulos (cada um guarda nas próprias variáveis e não depende dos demais): vão ao banco
+      // ao mesmo tempo que a carga principal, em vez de um depois do outro (a recarga ficava ~0,6 s mais lenta)
+      const carregarModulo = nome => (typeof window[nome] === 'function' ? window[nome]() : Promise.resolve());
+      const modulos = Promise.all([
+        'admCarregarCadastros', // cadastros (motivos, prioridades, cargos, formas de pagamento) — admin.js
+        'kpiCarregar',          // KPIs dos projetos — kpis.js
+        'arqCarregar',          // links de arquivos das atividades — arquivos-atividade.js
+        'cmpCarregar',          // compras e parcelas — compras.js
+        'cpCarregar',           // campanhas de Trade Marketing — campanhas.js
+        'pcrCarregar',          // pedidos de Arte e Vídeo — pedidos-criacao.js
+        'pjCarregarPlanos'      // planos, verbas e participantes — projetos-pagina.js
+      ].map(carregarModulo));
+      modulos.catch(() => {}); // se a carga principal falhar antes, o erro dos módulos não fica solto (o await abaixo ainda o recebe)
       const [linhasUsuarios, linhasProjetos, linhasPilares, linhasGastos, linhasRealocacoes, linhasTarefas, linhasTipos, linhasEquipe, linhasSessoes] = await Promise.all([
         rpcLista('listar_usuarios'),
         consultarTabela('projetos'),
@@ -1061,21 +1074,8 @@
       ]);
       equipeAtribuivel = linhasEquipe;
       nomesEquipe = new Map(linhasUsuarios.map(u => [u.id, u.nome]));
-      // Cadastros (motivos, prioridades, cargos, formas de pagamento) — admin.js
-      if (typeof admCarregarCadastros === 'function') await admCarregarCadastros();
       sessoes = linhasSessoes.map(s => ({ tarefaId: s.tarefa_id, colaboradorId: s.colaborador_id, inicio: s.inicio, fim: s.fim, encerramento: s.encerramento || null }));
-      // KPIs dos projetos (gestão e diretoria) — kpis.js
-      if (typeof kpiCarregar === 'function') await kpiCarregar();
-      // Links de arquivos das atividades — arquivos-atividade.js
-      if (typeof arqCarregar === 'function') await arqCarregar();
-      // Compras e parcelas (gestão e diretoria) — compras.js
-      if (typeof cmpCarregar === 'function') await cmpCarregar();
-      // Campanhas de Trade Marketing — campanhas.js
-      if (typeof cpCarregar === 'function') await cpCarregar();
-      // Pedidos de Arte e Vídeo (formulário de criação) — pedidos-criacao.js
-      if (typeof pcrCarregar === 'function') await pcrCarregar();
-      // Planos (Estratégico, Mídias Digitais) — projetos-pagina.js
-      if (typeof pjCarregarPlanos === 'function') await pjCarregarPlanos();
+      await modulos;
 
       usuarios = linhasUsuarios.map(u => ({
         ...u,
@@ -1687,6 +1687,8 @@
     }
 
     function renderizarKanbanGeral() {
+      // Tela fechada: não monta os cartões (navegarGestor('kanban_geral') desenha ao abrir, já com os dados novos)
+      if (document.getElementById('colab-tela-kanban').classList.contains('hidden')) return;
       STATUS_TAREFA.forEach(s => { document.getElementById(`coluna-k-${s.coluna}`).innerHTML = ""; });
 
       document.getElementById('btnTransferirLote').classList.toggle('hidden', !pode('atividades.transferir'));
@@ -2004,7 +2006,9 @@
       document.getElementById('filtroProjetoKanban').value = filtroKanban;
       atualizarPilaresNovaTarefa();
 
-      if (pode('orcamento.ver')) { renderizarPainelOrcamento(); renderizarPainelAndamento(); }
+      // As antigas telas "Orçamento & Budget" e "Definição Orçamentária" não aparecem mais (tudo está em Projetos):
+      // não são montadas, para não gastar tempo a cada atualização (renderizarPainelOrcamento, renderizarPainelAndamento
+      // e renderizarEstruturaPilares continuam no código, sem chamadas).
       if (pode('atividades.receber')) renderizarBannerEmProducao('gestor-em-producao');
       else document.getElementById('gestor-em-producao').innerHTML = '';
       renderizarSolicitacoesAcesso();
@@ -2012,7 +2016,6 @@
       // Relatórios abertos: atualiza com os dados novos
       if (!document.getElementById('gestor-secao-relatorios').classList.contains('hidden') && typeof relRenderizar === 'function') relRenderizar();
       if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
-      if (pode('projetos.ver')) renderizarEstruturaPilares();
       if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
       if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
       if (typeof pcrAoAtualizarDados === 'function') pcrAoAtualizarDados(); // pedidos-criacao.js (se estiver aberta)
@@ -3435,7 +3438,7 @@
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
   <script src="compras.js?v=2027010701"></script>
-  <script src="tempo-real.js?v=2026122601"></script>
+  <script src="tempo-real.js?v=2027010801"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2027010201"></script>
   <script src="trade-formulario.js?v=2026122407"></script>
@@ -3444,6 +3447,6 @@
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
   <script src="projetos-pagina.js?v=2027010701"></script>
-  <script src="layout.js?v=2027010401"></script>
+  <script src="layout.js?v=2027010801"></script>
 </body>
 </html>
