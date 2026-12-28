@@ -57,18 +57,28 @@ body.fundo-universal,
     radial-gradient(42vw 42vw at 6% -4%, var(--blob1), transparent 70%),
     radial-gradient(38vw 38vw at 102% 18%, var(--blob2), transparent 70%),
     radial-gradient(48vw 48vw at 42% 112%, var(--blob3), transparent 70%) !important;
-  background-attachment: fixed;
   color: var(--texto);
 }
+/* As luzes do fundo ficam numa camada fixa própria: com "background-attachment: fixed" o navegador
+   repintava o fundo inteiro a cada quadro de rolagem */
+body.fundo-universal { background-image: none !important; }
+body.fundo-universal::before {
+  content: ''; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(42vw 42vw at 6% -4%, var(--blob1), transparent 70%),
+    radial-gradient(38vw 38vw at 102% 18%, var(--blob2), transparent 70%),
+    radial-gradient(48vw 48vw at 42% 112%, var(--blob3), transparent 70%);
+}
+#tela-login { background-attachment: fixed; }
 
 @media screen {
   /* ===== Vidro (os dois temas) ===== */
   .glass-card,
   #app-conteudo .bg-white.rounded-xl,
   #app-conteudo .bg-white.rounded-2xl {
+    /* Sem backdrop-filter: atrás dos cartões há só o degradê liso do fundo (o desfoque quase não aparecia)
+       e ele custava caro ao rolar e ao redesenhar, em dezenas de cartões por tela */
     background: var(--vidro) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(165%);
-    backdrop-filter: blur(22px) saturate(165%);
     border: 1px solid var(--borda) !important;
     box-shadow: inset 0 1px 0 var(--brilho), var(--sombra);
     border-radius: 1.1rem;
@@ -86,9 +96,7 @@ body.fundo-universal,
   /* Janelas (modais): véu desfocado e caixa de vidro mais densa, para leitura */
   :is(.fixed.inset-0, .ly-fantasma) { background-color: var(--veu) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
   :is(.fixed.inset-0, .ly-fantasma) > .bg-white {
-    background: var(--vidro-forte) !important;
-    -webkit-backdrop-filter: blur(30px) saturate(170%);
-    backdrop-filter: blur(30px) saturate(170%);
+    background: var(--vidro-forte) !important; /* o véu atrás já é desfocado: a caixa não precisa de outro desfoque */
     border: 1px solid var(--borda-forte);
     border-radius: 1.3rem;
     box-shadow: inset 0 1px 0 var(--brilho), 0 40px 90px -24px rgba(0, 0, 0, 0.55);
@@ -101,8 +109,6 @@ body.fundo-universal,
     background: linear-gradient(150deg, color-mix(in srgb, var(--tinta) 24%, transparent), color-mix(in srgb, var(--tinta) 7%, transparent)) !important;
     border: 1px solid color-mix(in srgb, var(--tinta) 58%, transparent) !important;
     box-shadow: inset 0 1px 0 var(--brilho), 0 0 0 1px color-mix(in srgb, var(--tinta) 10%, transparent), 0 16px 36px -18px color-mix(in srgb, var(--tinta) 75%, transparent) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(175%);
-    backdrop-filter: blur(18px) saturate(175%);
     border-radius: 1rem !important;
     position: relative;
   }
@@ -129,9 +135,7 @@ body.fundo-universal,
   [data-tema="escuro"] :is(#app-conteudo, .fixed.inset-0, .ly-fantasma, #tela-login) :is(.bg-white) { background-color: rgba(255, 255, 255, 0.06); }
   /* Cabeçalhos fixos (sticky) das janelas e tabelas: fundo opaco, para o conteúdo não aparecer por trás ao rolar */
   [data-tema="escuro"] :is(#app-conteudo, .fixed.inset-0, .ly-fantasma) .sticky:not(.app-topo) {
-    background-color: #1c1c20 !important;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    background-color: #1c1c20 !important; /* opaco: desfoque seria invisível */
   }
   :is(.fixed.inset-0, .ly-fantasma) .sticky.top-0:not(thead) { box-shadow: 0 12px 20px -14px rgba(0, 0, 0, 0.9); }
   [data-tema="escuro"] :is(#app-conteudo, .fixed.inset-0, .ly-fantasma) thead.sticky { z-index: 2; }
@@ -244,9 +248,7 @@ body.fundo-universal,
   width: var(--menu-w);
   display: flex; flex-direction: column; gap: 0.5rem;
   padding: 0.75rem 0.65rem 1rem;
-  background: var(--vidro-menu);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
+  background: var(--vidro-menu); /* no computador nada passa por trás do menu: sem desfoque (no celular, ver abaixo) */
   border-right: 1px solid var(--borda);
   box-shadow: 18px 0 40px -28px rgba(0, 0, 0, 0.45);
   color: var(--texto-2);
@@ -321,10 +323,12 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
   .menu-recolher { display: none; }
   .menu-veu {
     display: block; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 45;
-    background: var(--veu); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    background: var(--veu);
     opacity: 0; pointer-events: none; transition: opacity 0.35s var(--ios);
   }
-  body.menu-celular-aberto .menu-veu { opacity: 1; pointer-events: auto; }
+  /* Desfoque só com o menu aberto (fechado, o véu invisível desfocava a tela inteira a cada rolagem) */
+  body.menu-celular-aberto .menu-veu { opacity: 1; pointer-events: auto; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .menu-lateral { background: var(--vidro-forte); }
 }
 
 /* Ajustes do tema claro e dos itens do menu (o app aplica text-neutral-400/hover:bg-neutral-800 nos botões) */
@@ -357,21 +361,23 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
 /* =====================================================================
    Animações: vidro se formando, 3D e estilhaços
    ===================================================================== */
+/* As entradas animam só movimento e transparência (a placa de vídeo faz isso sem esforço);
+   desfoque animado em caixas e na tela inteira deixava a troca de tela lenta em computadores mais simples */
 @keyframes vidro-formar {
-  0% { opacity: 0; transform: perspective(1200px) rotateX(16deg) translate3d(0, 24px, -70px) scale(0.955); filter: blur(14px) saturate(40%); }
-  55% { opacity: 1; filter: blur(1.5px) saturate(110%); }
-  100% { opacity: 1; transform: none; filter: none; }
+  0% { opacity: 0; transform: perspective(1200px) rotateX(16deg) translate3d(0, 24px, -70px) scale(0.955); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
 }
 @keyframes vidro-brilho { from { transform: translateX(-140%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
 @keyframes texto-formar {
-  0% { opacity: 0; filter: blur(9px); transform: translate3d(0, 6px, 0) scale(1.04); letter-spacing: 0.08em; }
-  100% { opacity: 1; filter: none; transform: none; }
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(1.04); }
+  100% { opacity: 1; transform: none; }
 }
-@keyframes tela-entrar-direita { from { opacity: 0; transform: perspective(1600px) rotateY(-9deg) translate3d(60px, 0, -90px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes tela-entrar-esquerda { from { opacity: 0; transform: perspective(1600px) rotateY(9deg) translate3d(-60px, 0, -90px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes tela-entrar-subir { from { opacity: 0; transform: perspective(1600px) rotateX(8deg) translate3d(0, 30px, -80px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes tela-entrar-direita { from { opacity: 0; transform: perspective(1600px) rotateY(-9deg) translate3d(60px, 0, -90px); } to { opacity: 1; transform: none; } }
+@keyframes tela-entrar-esquerda { from { opacity: 0; transform: perspective(1600px) rotateY(9deg) translate3d(-60px, 0, -90px); } to { opacity: 1; transform: none; } }
+@keyframes tela-entrar-subir { from { opacity: 0; transform: perspective(1600px) rotateX(8deg) translate3d(0, 30px, -80px); } to { opacity: 1; transform: none; } }
 @keyframes janela-formar {
-  0% { opacity: 0; transform: perspective(1400px) rotateX(22deg) translate3d(0, 40px, -120px) scale(0.86); filter: blur(16px); }
+  0% { opacity: 0; transform: perspective(1400px) rotateX(22deg) translate3d(0, 40px, -120px) scale(0.86); filter: blur(6px); }
   65% { opacity: 1; transform: perspective(1400px) rotateX(-2deg) scale(1.01); filter: blur(0); }
   100% { opacity: 1; transform: none; filter: none; }
 }
@@ -435,5 +441,6 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
   .menu-lateral, .menu-veu, .app-topo, #vidro-estilhacos { display: none !important; }
   #app-principal { padding-left: 0 !important; }
   body.fundo-universal { background: #fff !important; }
+  body.fundo-universal::before { display: none; }
   .glass-card, #app-conteudo .bg-white.rounded-xl, .vidro-tinto { backdrop-filter: none !important; background: #fff !important; box-shadow: none !important; transform: none !important; }
 }
