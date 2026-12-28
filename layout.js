@@ -239,18 +239,24 @@ function lySair3d(el) {
   if (!el) return;
   el.style.transform = '';
   el.classList.remove('vidro-sobre');
+  // Depois de voltar à posição, libera a camada de vídeo (will-change) — senão cada cartão já tocado ficava com uma
+  setTimeout(() => { if (el !== lyAlvo3d) el.classList.remove('vidro-3d'); }, 500);
 }
 function lyMover3d(ev) {
   if (!lyEfeitosCompletos() || ev.pointerType === 'touch') return;
   const alvo = ev.target.closest && ev.target.closest(LY_SELETOR_3D);
-  const el = alvo && alvo.closest('#app-conteudo') && alvo.offsetHeight <= 340 && alvo.offsetWidth <= 760 ? alvo : null;
+  const el = alvo && alvo.closest('#app-conteudo') ? alvo : null;
   if (el !== lyAlvo3d) { lySair3d(lyAlvo3d); lyAlvo3d = el; }
   if (!el) return;
-  if (!el.classList.contains('vidro-3d')) el.classList.add('vidro-3d');
+  const x = ev.clientX, y = ev.clientY;
+  // Medidas só dentro do quadro de animação (medir a cada movimento do mouse forçava o navegador a recalcular a página)
   cancelAnimationFrame(lyQuadro3d);
   lyQuadro3d = requestAnimationFrame(() => {
+    if (el !== lyAlvo3d) return;
     const r = el.getBoundingClientRect();
-    const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
+    if (r.height > 340 || r.width > 760) return; // caixas grandes não inclinam
+    if (!el.classList.contains('vidro-3d')) el.classList.add('vidro-3d');
+    const px = (x - r.left) / r.width, py = (y - r.top) / r.height;
     el.style.setProperty('--mx', `${Math.round(px * 100)}%`);
     el.style.setProperty('--my', `${Math.round(py * 100)}%`);
     const max = r.height < 140 ? 7 : 4;
@@ -268,9 +274,9 @@ function lyEhBlocoIndicador(el) {
   if (!p || p.tagName !== 'P' || !/uppercase/.test(p.className)) return false;
   return el.children.length >= 2 && el.children.length <= 5 && !el.closest('.fixed.inset-0, #rel-destaques');
 }
-function lyTingir(raiz) {
+function lyTingir(raiz, grades = null) {
   if (!raiz || !raiz.querySelectorAll) return;
-  raiz.querySelectorAll('.grid').forEach(grade => {
+  (grades || raiz.querySelectorAll('.grid')).forEach(grade => {
     const blocos = [...grade.children].filter(lyEhBlocoIndicador);
     if (blocos.length < 2) return;
     blocos.forEach((el, i) => {
@@ -382,9 +388,18 @@ function lyPrepararGraficos() {
   lyTingir(conteudo);
 
   // Esmaecer: caixas que surgem logo após trocar de tela, janelas que fecham e avisos que somem
+  // Grades a colorir: só as que receberam conteúdo novo (antes a tela inteira era varrida a cada mudança)
+  const gradesPendentes = new Set();
+  const marcarGrades = n => {
+    if (n.nodeType !== 1 || !conteudo || !conteudo.contains(n)) return;
+    if (n.classList.contains('grid')) gradesPendentes.add(n);
+    if (n.parentElement && n.parentElement.classList.contains('grid')) gradesPendentes.add(n.parentElement);
+    if (n.firstElementChild) n.querySelectorAll('.grid').forEach(g => gradesPendentes.add(g));
+  };
   const observador = new MutationObserver(mudancas => {
     const novasCaixas = [];
     for (const m of mudancas) {
+      if (m.type === 'childList') m.addedNodes.forEach(marcarGrades);
       if (m.type === 'attributes') {
         const el = m.target;
         const estavaVisivel = !String(m.oldValue || '').split(/\s+/).includes('hidden');
@@ -412,8 +427,13 @@ function lyPrepararGraficos() {
       }
     }
     if (novasCaixas.length) lyEsmaecerCaixas(novasCaixas);
+    if (!gradesPendentes.size) return;
     cancelAnimationFrame(lyQuadroTinta);
-    lyQuadroTinta = requestAnimationFrame(() => lyTingir(conteudo));
+    lyQuadroTinta = requestAnimationFrame(() => {
+      const grades = [...gradesPendentes].filter(g => g.isConnected);
+      gradesPendentes.clear();
+      lyTingir(conteudo, grades);
+    });
   });
   observador.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 })();
