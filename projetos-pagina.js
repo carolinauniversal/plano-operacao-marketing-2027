@@ -1018,8 +1018,8 @@ async function pjSalvarPilar(e, projetoId, pilarId) {
 // Linhas de pilares no cadastro de projeto novo (nome + verba); index.html grava depois de criar o projeto
 function pjLinhaPilarNovo(nome = '', valor = '') {
   return `<div class="flex gap-2 items-center" data-pilar-novo>
-    <input type="text" maxlength="120" value="${pjAttr(nome)}" placeholder="Pilar (ex.: Mídia)" aria-label="Nome do pilar" class="flex-1 min-w-0 ${PJ_CAMPO}">
-    <input type="number" step="0.01" min="0" value="${pjAttr(valor)}" placeholder="Verba (R$)" aria-label="Verba do pilar (R$)" class="w-32 ${PJ_CAMPO}">
+    <input type="text" maxlength="120" value="${pjAttr(nome)}" placeholder="Pilar (ex.: Mídia)" aria-label="Nome do pilar" class="flex-1 min-w-0 ${PJ_CAMPO.replace('w-full ', '')}">
+    <input type="number" step="0.01" min="0" value="${pjAttr(valor)}" placeholder="Verba (R$)" aria-label="Verba do pilar (R$)" class="w-32 ${PJ_CAMPO.replace('w-full ', '')}">
     <button type="button" onclick="this.closest('[data-pilar-novo]').remove(); pjSomarPilaresNovos()" class="px-2 text-neutral-400 hover:text-red-700 text-sm font-black" title="Remover pilar" aria-label="Remover pilar">×</button>
   </div>`;
 }
