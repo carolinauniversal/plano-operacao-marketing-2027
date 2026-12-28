@@ -61,7 +61,7 @@
     }
   </style>
   <!-- Classes utilitárias (Tailwind 3.4.17 pré-gerado). Fica por último no head, na mesma posição em que a CDN inseria os estilos. Ao usar classes novas no código, o arquivo precisa ser gerado de novo. -->
-  <link rel="stylesheet" href="tailwind.css?v=2027010903">
+  <link rel="stylesheet" href="tailwind.css?v=2027011001">
 </head>
 <body class="fundo-universal text-neutral-800 font-sans min-h-screen">
 
@@ -191,6 +191,11 @@
         <button onclick="navegarGestor('compras')" id="btnGestorCompras" data-aba title="Compras & Fluxo de Caixa" class="hidden menu-item">
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg></span>
           <span class="menu-rotulo">Compras & Fluxo de Caixa</span>
+        </button>
+        <button onclick="navegarGestor('estoque')" id="btnGestorEstoque" data-aba title="Estoque de brindes e PDV" class="hidden menu-item">
+          <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>
+          <span class="menu-rotulo">Estoque</span>
+          <span id="badgeEstoque" class="hidden menu-badge"></span>
         </button>
         <button onclick="navegarGestor('pilares')" id="btnGestorPil" data-aba title="Definição Orçamentária" class="hidden menu-item">
           <span class="menu-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg></span>
@@ -576,6 +581,9 @@
         <section id="gestor-secao-relatorios" class="hidden space-y-6"></section>
         <!-- SUB-SEÇÃO: COMPRAS E FLUXO DE CAIXA (GESTÃO EDITA, DIRETORIA VISUALIZA) — compras.js -->
         <section id="gestor-secao-compras" class="hidden space-y-6"></section>
+
+        <!-- SUB-SEÇÃO: ESTOQUE DE BRINDES E MATERIAIS DE PDV — estoque.js -->
+        <section id="gestor-secao-estoque" class="hidden space-y-4"></section>
         <!-- Campanhas de Trade Marketing (campanhas.js) -->
         <section id="gestor-secao-campanhas" class="hidden space-y-4"></section>
         <!-- Pedidos de Arte e Vídeo (pedidos-criacao.js) -->
@@ -1056,6 +1064,7 @@
         'kpiCarregar',          // KPIs dos projetos — kpis.js
         'arqCarregar',          // links de arquivos das atividades — arquivos-atividade.js
         'cmpCarregar',          // compras e parcelas — compras.js
+        'estCarregar',          // estoque de brindes e PDV — estoque.js
         'cpCarregar',           // campanhas de Trade Marketing — campanhas.js
         'pcrCarregar',          // pedidos de Arte e Vídeo — pedidos-criacao.js
         'pjCarregarPlanos'      // planos, verbas e participantes — projetos-pagina.js
@@ -1366,7 +1375,7 @@
       dashboard: 'btnColabDash', budget: 'btnGestorBudget', compras: 'btnGestorCompras', pilares: 'btnGestorPil',
       kanban_geral: 'btnGestorKanban', meu_desempenho: 'btnColabAoVivo', aovivo: 'btnGestorAoVivo',
       relatorios: 'btnGestorRelatorios', admin: 'btnGestorAdmin', campanhas: 'btnGestorCampanhas', pedidos: 'btnGestorPedidos',
-      projetos: 'btnGestorProjetos'
+      projetos: 'btnGestorProjetos', estoque: 'btnGestorEstoque'
     };
     function abaPermitida(aba) {
       switch (aba) {
@@ -1376,6 +1385,7 @@
         // Orçamento & Budget foi agrupado na guia Projetos (totais, verba por plano e por projeto, pilares)
         case 'budget': return false;
         case 'compras': return pode('compras.ver');
+        case 'estoque': return podeAlgum('estoque.ver', 'estoque.entrada', 'estoque.saida', 'estoque.ajustar');
         // Definição Orçamentária foi incorporada à página de cada projeto (guia Projetos)
         case 'pilares': return false;
         case 'projetos': return podeAlgum('projetos.ver', 'meus_projetos.ver');
@@ -1416,7 +1426,7 @@
       // Quem não executa atividades e vê relatórios (ex.: diretoria) começa pela visão executiva
       const ordemInicial = !pode('atividades.receber') && abaPermitida('relatorios')
         ? ['relatorios', 'projetos']
-        : [...(pode('orcamento.ver') ? ['projetos'] : []), 'dashboard', 'kanban_geral', 'projetos', 'compras', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'];
+        : [...(pode('orcamento.ver') ? ['projetos'] : []), 'dashboard', 'kanban_geral', 'projetos', 'compras', 'estoque', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'];
       const inicial = ordemInicial.find(abaPermitida);
       if (inicial) navegarGestor(inicial);
       else {
@@ -1432,7 +1442,7 @@
     // Esconde todas as telas e desmarca os botões do menu
     function resetarTelas() {
       ['colab-tela-dashboard', 'colab-tela-kanban', 'colab-tela-aovivo', 'container-colaborador', 'container-gestao-diretoria',
-        'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras',
+        'gestor-secao-budget', 'gestor-secao-pilares', 'gestor-secao-admin', 'gestor-secao-relatorios', 'gestor-secao-aovivo', 'gestor-secao-compras', 'gestor-secao-estoque',
         'gestor-secao-campanhas', 'gestor-secao-pedidos', 'gestor-secao-projetos']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
       document.querySelectorAll('#nav-principal button[data-aba]').forEach(b => {
@@ -1491,6 +1501,9 @@
       } else if (aba === 'compras') {
         mostrar('gestor-secao-compras');
         cmpAbrir(); // compras.js
+      } else if (aba === 'estoque') {
+        mostrar('gestor-secao-estoque');
+        estAbrir(); // estoque.js
       } else if (aba === 'pilares') {
         mostrar('gestor-secao-pilares');
         renderizarEstruturaPilares();
@@ -2028,6 +2041,8 @@
       // Relatórios abertos: atualiza com os dados novos
       if (!document.getElementById('gestor-secao-relatorios').classList.contains('hidden') && typeof relRenderizar === 'function') relRenderizar();
       if (typeof cmpAoAtualizarDados === 'function') cmpAoAtualizarDados(); // compras.js (se estiver aberta)
+      if (typeof estAoAtualizarDados === 'function') estAoAtualizarDados(); // estoque.js (se estiver aberta)
+      if (typeof estAtualizarBadge === 'function') estAtualizarBadge();
       if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
       if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
       if (typeof pcrAoAtualizarDados === 'function') pcrAoAtualizarDados(); // pedidos-criacao.js (se estiver aberta)
@@ -3450,9 +3465,10 @@
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
   <script src="compras.js?v=2027010901"></script>
+  <script src="estoque.js?v=2027011001"></script>
   <script src="tempo-real.js?v=2027010801"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
-  <script src="admin.js?v=2027010201"></script>
+  <script src="admin.js?v=2027011001"></script>
   <script src="trade-formulario.js?v=2026122407"></script>
   <script src="campanhas.js?v=2026122407"></script>
   <script src="criacao-formulario.js?v=2026122407"></script>
