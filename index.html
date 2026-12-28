@@ -390,6 +390,7 @@
                 <span class="font-bold text-xs uppercase tracking-wider text-neutral-700">Concluído</span>
                 <span id="kanban-c-concluido" class="text-xs bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded">0</span>
               </div>
+              <p class="text-[10px] text-neutral-500 leading-snug mb-2">Concluídas nos últimos 30 dias. As anteriores ficam em Relatórios.</p>
               <div id="coluna-k-concluido" class="space-y-3 min-h-[350px]"></div>
             </div>
           </div>
@@ -1687,6 +1688,14 @@
         </div>`;
     }
 
+    // Atividade concluída sai do Kanban 30 dias depois da conclusão (sem data registrada, vale a previsão de término ou o prazo)
+    const KB_DIAS_CONCLUIDAS = 30;
+    function kbAindaNoQuadro(t) {
+      if (t.status !== 'Concluído') return true;
+      const ref = Date.parse(t.concluidoEm || t.previsaoTermino || t.prazo || '');
+      return !Number.isFinite(ref) || Date.now() - ref <= KB_DIAS_CONCLUIDAS * 86400000;
+    }
+
     function renderizarKanbanGeral() {
       // Tela fechada: não monta os cartões (navegarGestor('kanban_geral') desenha ao abrir, já com os dados novos)
       if (document.getElementById('colab-tela-kanban').classList.contains('hidden')) return;
@@ -1694,7 +1703,8 @@
 
       document.getElementById('btnTransferirLote').classList.toggle('hidden', !pode('atividades.transferir'));
       const filtroProj = document.getElementById('filtroProjetoKanban').value;
-      let lista = tarefas;
+      // Concluídas ficam no quadro por até 30 dias; depois, só nos relatórios (que usam a lista completa)
+      let lista = tarefas.filter(kbAindaNoQuadro);
 
       const blocoResp = document.getElementById('blocoFiltroResponsavelKanban');
       if (!pode('atividades_equipe.ver')) {
@@ -1778,7 +1788,8 @@
         }
       });
 
-      kfFinalizar(!pode('atividades_equipe.ver') ? tarefas.filter(t => t.colaboradorId === usuarioLogado.id).length : tarefas.length);
+      const noQuadro = tarefas.filter(kbAindaNoQuadro);
+      kfFinalizar(!pode('atividades_equipe.ver') ? noQuadro.filter(t => t.colaboradorId === usuarioLogado.id).length : noQuadro.length);
     }
 
     // Gestão de usuários: fica na aba Admin & Configuração (admin.js)
