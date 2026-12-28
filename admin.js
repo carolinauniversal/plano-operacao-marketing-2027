@@ -50,7 +50,11 @@ const ADM_LISTAS = [
   { lista: 'conteudo_formato', rotulo: 'Formatos de conteúdo', ajuda: 'Formatos das publicações (Reels, Carrossel, Live...). A natureza define quais etapas de produção uma peça desse formato recebe.',
     cfg: { chave: 'natureza', tipo: 'select', rotulo: 'Natureza', padrao: 'arte', opcoes: { video: 'Vídeo', arte: 'Arte / imagem', texto: 'Texto', ao_vivo: 'Ao vivo' } } },
   { lista: 'conteudo_etapa', rotulo: 'Etapas de produção', ajuda: 'Etapas que viram atividades de cada peça de conteúdo, na ordem desta lista. Cada etapa vale para todas as naturezas ou só para uma (ex.: Gravação só em vídeo).',
-    cfg: { chave: 'aplica', tipo: 'select', rotulo: 'Vale para', padrao: 'todos', opcoes: { todos: 'Todas as peças', video: 'Só vídeo', arte: 'Só arte / imagem', texto: 'Só texto', ao_vivo: 'Só ao vivo' } } }
+    cfg: { chave: 'aplica', tipo: 'select', rotulo: 'Vale para', padrao: 'todos', opcoes: { todos: 'Todas as peças', video: 'Só vídeo', arte: 'Só arte / imagem', texto: 'Só texto', ao_vivo: 'Só ao vivo' } } },
+  // Estoque de brindes e PDV (estoque.js)
+  { lista: 'estoque_local', secao: 'Estoque', rotulo: 'Estoques', ajuda: 'Locais físicos onde os itens ficam guardados (ex.: Aéreo Logística, Loja). Cada um tem saldo próprio. Desativar um estoque o tira das novas movimentações; o saldo que restar continua visível.' },
+  { lista: 'estoque_unidade', rotulo: 'Unidades de medida', ajuda: 'Unidades dos itens do estoque (unidade, caixa, pacote, metro...).' },
+  { lista: 'estoque_categoria', rotulo: 'Categorias de itens', ajuda: 'Agrupam os itens do estoque nos filtros e relatórios (brindes, vestuário, material de PDV...).' }
 ];
 
 // Modelos de detalhamento do tipo de ação (mesmos nomes de trade-formulario.js)
