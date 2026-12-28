@@ -280,8 +280,8 @@ body.menu-recolhido .menu-recolher { transform: rotate(180deg); }
   transition: background 0.3s var(--ios), color 0.3s, transform 0.3s var(--mola), box-shadow 0.3s, border-color 0.3s;
 }
 .menu-item.hidden { display: none; }
-.menu-item:hover { background: var(--hover); color: var(--texto); transform: translateX(2px); }
-.menu-item:active { transform: scale(0.96); }
+/* Sem deslizar nem encolher: o item ficava fora do cursor e o clique se perdia */
+.menu-item:hover { background: var(--hover); color: var(--texto); }
 /* Guia ativa: vidro vermelho (o app marca com bg-red-600 e text-white) */
 .menu-item.bg-red-600 {
   background: linear-gradient(135deg, var(--ativo-bg), color-mix(in srgb, var(--ativo-bg) 55%, transparent)) !important;
@@ -409,15 +409,9 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
 #toast-area > div { animation: ly-aviso 0.5s var(--mola); }
 #toast-area > div.ly-aviso-sair { animation: ly-sumir 0.3s var(--ios) forwards; }
 
-/* Botões: afundam ao tocar e sobem de leve ao passar o mouse */
-#app-conteudo button, .fixed.inset-0 button { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 0.22s; transition-timing-function: var(--ios); }
-#app-conteudo button:hover:not(:disabled), .fixed.inset-0 button:hover:not(:disabled) { transform: translateY(-1px); }
-#app-conteudo button:active, .fixed.inset-0 button:active { transform: scale(0.96); }
-/* Botões de fluxo das atividades (Iniciar, Pausar, Retomar, Concluir, Aprovar, Devolver) e todos os botões dos cartões do Kanban ficam parados:
-   subir/afundar tirava o botão pequeno de baixo do cursor e o clique se perdia. A cor ao passar o mouse continua. */
-#app-conteudo .kb-cartao button:hover:not(:disabled), #app-conteudo .kb-cartao button:active,
-#app-conteudo button.bt-fluxo:hover:not(:disabled), #app-conteudo button.bt-fluxo:active,
-.fixed.inset-0 button.bt-fluxo:hover:not(:disabled), .fixed.inset-0 button.bt-fluxo:active { transform: none; }
+/* Botões e controles ficam PARADOS em todo o sistema (só a cor e a sombra mudam ao passar o mouse):
+   subir/afundar tirava o botão de baixo do cursor e o clique se perdia (Kanban, Grupos e permissões...). */
+#app-conteudo button, .fixed.inset-0 button { transition-property: color, background-color, border-color, box-shadow, opacity; transition-duration: 0.22s; transition-timing-function: var(--ios); }
 
 /* Camada dos estilhaços de vidro (layout.js) */
 #vidro-estilhacos { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
