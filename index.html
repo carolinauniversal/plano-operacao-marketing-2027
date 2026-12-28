@@ -438,6 +438,9 @@
             </div>
           </div>
 
+          <!-- Orçamento por plano: projetos, mídias digitais e despesas operacionais (centros de custo) -->
+          <div id="orcamento-por-plano"></div>
+
           <!-- Alerta de Estouros -->
           <div id="bloco-alerta-estouros" class="hidden glass-card rounded-xl border-2 border-red-600 bg-red-50/20 overflow-hidden shadow-sm">
             <div class="p-4 bg-red-600 text-white flex justify-between items-center">
@@ -739,7 +742,7 @@
 
   <div id="modalNovoProjeto" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-3xl w-full p-6 shadow-2xl border-t-4 border-red-600 max-h-[92vh] overflow-y-auto">
-      <h3 class="text-base font-black text-neutral-900">Novo Projeto Estratégico</h3>
+      <h3 class="text-base font-black text-neutral-900">Novo projeto</h3>
       <p class="text-xs text-neutral-500 mb-4">Defina o nome e os KPIs que vão medir o sucesso do projeto. Você pode incluir quantos KPIs quiser — agora ou depois.</p>
       <form onsubmit="salvarNovoProjeto(event)" class="space-y-4">
         <div>
@@ -2005,11 +2008,13 @@
       let totalOrcado = 0, totalDeficit = 0;
 
       projetos.forEach(p => {
+        // Planos sem verba prévia (redes sociais, despesas operacionais): gasto sem orçamento não é estouro
+        const semVerba = typeof pjSemVerba === 'function' && pjSemVerba(p.id);
         p.pilares.forEach(pil => {
           const orcado = Number(pil.orcado || 0);
           const gasto = gastoDoPilar(pil.id);
           totalOrcado += orcado;
-          if (gasto > orcado) {
+          if (gasto > orcado && !(semVerba && orcado === 0)) {
             totalDeficit += gasto - orcado;
             estourados.push({ projeto: p.nome, pilar: pil.nome, orcado, gasto, deficit: gasto - orcado });
           }
@@ -2032,6 +2037,7 @@
       document.getElementById('kpi-qtd-realocacoes').textContent = `${realocacoes.length} transferências`;
       document.getElementById('badge-contador-realocacoes').textContent = `${realocacoes.length} registros`;
 
+      if (typeof pjHtmlOrcamentoPorPlano === 'function') document.getElementById('orcamento-por-plano').innerHTML = pjHtmlOrcamentoPorPlano();
       document.getElementById('bloco-alerta-estouros').classList.toggle('hidden', estourados.length === 0);
       document.getElementById('tabela-pilares-estourados').innerHTML = estourados.map(e => `
         <tr>
@@ -3295,6 +3301,7 @@
     function abrirModalNovoProjeto() {
       if (!usuarioPodeGerir('projetos.inserir')) return;
       document.getElementById('novoProjetoNome').value = "";
+      document.querySelector('#modalNovoProjeto h3').textContent = 'Novo projeto';
       document.getElementById('novoProjetoInicio').value = '';
       document.getElementById('novoProjetoFim').value = '';
       const selPlano = document.getElementById('novoProjetoPlano');
@@ -3391,14 +3398,14 @@
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
   <script src="kpis.js?v=2027010301"></script>
   <script src="projetos-arquivos.js?v=2026122407"></script>
-  <script src="relatorios.js?v=2027010301"></script>
+  <script src="relatorios.js?v=2027010601"></script>
   <script src="notificacoes.js?v=2026122407"></script>
   <script src="transferencia-lote.js?v=2026122407"></script>
   <script src="kanban-filtros.js?v=2026122407"></script>
   <script src="subatividades.js?v=2026122407"></script>
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
-  <script src="compras.js?v=2027010301"></script>
+  <script src="compras.js?v=2027010601"></script>
   <script src="tempo-real.js?v=2026122601"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2027010201"></script>
@@ -3407,7 +3414,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
-  <script src="projetos-pagina.js?v=2027010301"></script>
+  <script src="projetos-pagina.js?v=2027010601"></script>
   <script src="layout.js?v=2027010401"></script>
 </body>
 </html>
