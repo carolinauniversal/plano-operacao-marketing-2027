@@ -245,9 +245,12 @@ function lySair3d(el) {
 function lyMover3d(ev) {
   if (!lyEfeitosCompletos() || ev.pointerType === 'touch') return;
   const alvo = ev.target.closest && ev.target.closest(LY_SELETOR_3D);
-  const el = alvo && alvo.closest('#app-conteudo') ? alvo : null;
+  // Cartões do Kanban não inclinam: o movimento tirava os botões (Aprovar, Retomar, Concluir) de baixo do cursor e o clique se perdia
+  const el = alvo && alvo.closest('#app-conteudo') && !alvo.classList.contains('kb-cartao') ? alvo : null;
   if (el !== lyAlvo3d) { lySair3d(lyAlvo3d); lyAlvo3d = el; }
   if (!el) return;
+  // Sobre botões, links e campos o cartão fica parado, para o clique acertar o alvo
+  if (ev.target.closest('button, a, input, select, textarea, label, summary')) return;
   const x = ev.clientX, y = ev.clientY;
   // Medidas só dentro do quadro de animação (medir a cada movimento do mouse forçava o navegador a recalcular a página)
   cancelAnimationFrame(lyQuadro3d);
