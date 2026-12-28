@@ -773,6 +773,14 @@
           <div id="novoProjetoArquivoInfo" class="hidden flex items-center gap-3 p-3 border border-neutral-200 rounded-lg bg-neutral-50 text-xs"></div>
         </div>
         <div>
+          <div class="flex flex-wrap justify-between items-baseline gap-2 mb-1">
+            <p class="text-xs font-bold uppercase text-neutral-700">Pilares e verba <span class="normal-case font-semibold text-neutral-400">— opcional</span></p>
+            <span id="novoProjetoPilaresTotal" class="text-[11px] font-bold text-neutral-700"></span>
+          </div>
+          <div id="novoProjetoPilares" class="space-y-2" oninput="pjSomarPilaresNovos()"></div>
+          <button type="button" onclick="pjAdicionarPilarNovo()" class="mt-2 px-3 py-1.5 border border-dashed border-neutral-400 rounded text-xs font-bold text-neutral-700 hover:bg-neutral-50 w-full">＋ Adicionar pilar</button>
+        </div>
+        <div>
           <p class="text-xs font-bold uppercase text-neutral-700 mb-1">KPIs do projeto</p>
           <div id="novoProjetoKpis" class="space-y-2"></div>
           <button type="button" onclick="kpiAdicionarLinha('novoProjetoKpis')" class="mt-2 px-3 py-1.5 border border-dashed border-neutral-400 rounded text-xs font-bold text-neutral-700 hover:bg-neutral-50 w-full">＋ Adicionar KPI</button>
@@ -789,7 +797,7 @@
       <form onsubmit="salvarNovoPilar(event)" class="space-y-3">
         <input type="hidden" id="modalPilarProjetoId">
         <input type="text" id="novoPilarNome" placeholder="Nome do Pilar" required class="w-full border rounded p-2 text-xs outline-none">
-        <input type="number" step="0.01" min="1" id="novoPilarValor" placeholder="Budget Orçado (R$)" required class="w-full border rounded p-2 text-xs outline-none">
+        <input type="number" step="0.01" min="0" id="novoPilarValor" placeholder="Verba do pilar (R$)" required class="w-full border rounded p-2 text-xs outline-none">
         <div class="flex justify-end space-x-2 pt-2"><button type="button" onclick="fecharModalNovoPilar()" class="px-3 py-1.5 border rounded text-xs">Cancelar</button><button type="submit" class="px-4 py-1.5 bg-red-600 text-white rounded text-xs font-bold">Salvar Pilar</button></div>
       </form>
     </div>
@@ -1363,7 +1371,8 @@
         case 'dashboard': return pode('atividades_proprias.ver') && pode('atividades.receber');
         case 'meu_desempenho': return pode('atividades_proprias.ver') && pode('atividades.receber') && !pode('painel_aovivo.ver');
         case 'kanban_geral': return podeAlgum('atividades_proprias.ver', 'atividades_equipe.ver');
-        case 'budget': return pode('orcamento.ver');
+        // Orçamento & Budget foi agrupado na guia Projetos (totais, verba por plano e por projeto, pilares)
+        case 'budget': return false;
         case 'compras': return pode('compras.ver');
         // Definição Orçamentária foi incorporada à página de cada projeto (guia Projetos)
         case 'pilares': return false;
@@ -1396,11 +1405,16 @@
       const btnProjeto = document.getElementById('btnGestorCriarProjeto');
       if (btnProjeto) btnProjeto.classList.toggle('hidden', !pode('projetos.inserir'));
       document.getElementById('btnModoTv').classList.toggle('hidden', !pode('painel_tv.ver'));
+      // Quem vê valores encontra o orçamento dentro de Projetos
+      const rotProjetos = document.querySelector('#btnGestorProjetos .menu-rotulo');
+      const nomeProjetos = typeof pjVeValores === 'function' && pjVeValores() ? 'Projetos e orçamento' : 'Projetos';
+      if (rotProjetos) rotProjetos.textContent = nomeProjetos;
+      document.getElementById('btnGestorProjetos').title = nomeProjetos;
 
       // Quem não executa atividades e vê relatórios (ex.: diretoria) começa pela visão executiva
       const ordemInicial = !pode('atividades.receber') && abaPermitida('relatorios')
-        ? ['relatorios', 'projetos', 'budget']
-        : ['budget', 'dashboard', 'kanban_geral', 'projetos', 'compras', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'];
+        ? ['relatorios', 'projetos']
+        : [...(pode('orcamento.ver') ? ['projetos'] : []), 'dashboard', 'kanban_geral', 'projetos', 'compras', 'campanhas', 'pedidos', 'aovivo', 'relatorios', 'admin'];
       const inicial = ordemInicial.find(abaPermitida);
       if (inicial) navegarGestor(inicial);
       else {
@@ -1451,6 +1465,7 @@
       if (aba === 'kanban') aba = 'kanban_geral';
       if (aba === 'equipe') aba = 'admin';
       if (aba === 'pilares') aba = 'projetos'; // pilares, KPIs e PDF ficam na página de cada projeto
+      if (aba === 'budget') aba = 'projetos';  // orçamento agrupado na guia Projetos
       if (!abaPermitida(aba)) return;
       abaAtual = aba;
       resetarTelas();
@@ -2001,6 +2016,7 @@
       if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
       if (typeof cpAoAtualizarDados === 'function') cpAoAtualizarDados(); // campanhas.js (se estiver aberta)
       if (typeof pcrAoAtualizarDados === 'function') pcrAoAtualizarDados(); // pedidos-criacao.js (se estiver aberta)
+      if (typeof pjAoAtualizarDados === 'function') pjAoAtualizarDados(); // projetos-pagina.js (se estiver aberta)
     }
 
     function renderizarPainelOrcamento() {
@@ -3311,6 +3327,8 @@
       kpiGarantirModais(); // lista de unidades sugeridas
       document.getElementById('novoProjetoKpis').innerHTML = '';
       kpiAdicionarLinha('novoProjetoKpis');
+      document.getElementById('novoProjetoPilares').innerHTML = '';
+      if (typeof pjAdicionarPilarNovo === 'function') pjAdicionarPilarNovo();
       paCampoNovoProjetoLimpar();
       document.getElementById('modalNovoProjeto').classList.remove('hidden');
       document.getElementById('novoProjetoNome').focus();
@@ -3323,6 +3341,8 @@
       const nome = document.getElementById('novoProjetoNome').value.trim();
       const { itens: kpisNovos, erro } = kpiColetarLinhas('novoProjetoKpis');
       if (erro) { notificar(erro, 'erro'); return; }
+      const { itens: pilaresNovos, erro: erroPilares } = typeof pjColetarPilaresNovos === 'function' ? pjColetarPilaresNovos() : { itens: [], erro: '' };
+      if (erroPilares) { notificar(erroPilares, 'erro'); return; }
       const cronograma = {
         plano_id: document.getElementById('novoProjetoPlano').value || null,
         data_inicio: document.getElementById('novoProjetoInicio').value || null,
@@ -3345,6 +3365,14 @@
           const { error: erroCrono } = await clienteSupabase.from('projetos').update(cronograma).eq('id', projetoId);
           if (erroCrono) notificar(`O projeto foi criado, mas o plano e as datas não foram gravados: ${mensagemErro(erroCrono)}`, 'erro');
         }
+        // Pilares e verba informados no cadastro
+        let avisoPilares = '';
+        if (projetoId && pilaresNovos.length) {
+          const { error: erroPil } = await clienteSupabase.from('pilares_investimento')
+            .insert(pilaresNovos.map(x => ({ projeto_id: projetoId, nome: x.nome, valor_orcado: x.valor_orcado })));
+          if (erroPil) notificar(`O projeto foi criado, mas os pilares não foram gravados: ${mensagemErro(erroPil)} Inclua-os na página do projeto.`, 'erro');
+          else avisoPilares = ` ${pilaresNovos.length} pilar(es) com verba de ${formatarMoeda(pilaresNovos.reduce((s, x) => s + x.valor_orcado, 0))}.`;
+        }
         let avisoArquivo = '';
         if (arquivo && projetoId) {
           try {
@@ -3355,8 +3383,9 @@
           }
         }
         fecharModalNovoProjeto();
-        notificar(`Projeto "${nome}" criado${kpisNovos.length ? ` com ${kpisNovos.length} KPI(s)` : ''}.${avisoArquivo} Agora cadastre os pilares dele.`);
+        notificar(`Projeto "${nome}" criado${kpisNovos.length ? ` com ${kpisNovos.length} KPI(s)` : ''}.${avisoPilares}${avisoArquivo}${pilaresNovos.length ? '' : ' Agora cadastre os pilares e a verba dele.'}`);
         await recarregarDados();
+        if (projetoId && typeof pjAbrirProjeto === 'function' && abaPermitida('projetos')) pjAbrirProjeto(projetoId);
       });
     }
 
@@ -3405,7 +3434,7 @@
   <script src="subatividades.js?v=2026122407"></script>
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
-  <script src="compras.js?v=2027010601"></script>
+  <script src="compras.js?v=2027010701"></script>
   <script src="tempo-real.js?v=2026122601"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2027010201"></script>
@@ -3414,7 +3443,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
-  <script src="projetos-pagina.js?v=2027010601"></script>
+  <script src="projetos-pagina.js?v=2027010701"></script>
   <script src="layout.js?v=2027010401"></script>
 </body>
 </html>
