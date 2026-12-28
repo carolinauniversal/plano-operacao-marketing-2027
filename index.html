@@ -11,7 +11,6 @@
   <meta name="apple-mobile-web-app-title" content="Universal Mkt">
   
   <!-- Estilos e Bibliotecas -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Tema claro/escuro e efeitos: aplicados antes de desenhar a página (escolha guardada no aparelho; layout.js) -->
@@ -61,6 +60,8 @@
       .rel-secao:first-of-type { break-before: auto; }
     }
   </style>
+  <!-- Classes utilitárias (Tailwind 3.4.17 pré-gerado). Fica por último no head, na mesma posição em que a CDN inseria os estilos. Ao usar classes novas no código, o arquivo precisa ser gerado de novo. -->
+  <link rel="stylesheet" href="tailwind.css?v=2027010901">
 </head>
 <body class="fundo-universal text-neutral-800 font-sans min-h-screen">
 
@@ -2237,7 +2238,7 @@
         if (filtrandoColab) Object.keys(porColab).forEach(id => { if (id !== selColab.value) delete porColab[id]; });
         const chipsEquipe = Object.entries(porColab)
           .sort((a, b) => b[1].gasto - a[1].gasto)
-          .map(([id, v]) => `<span class="px-2 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-[10px] font-semibold text-neutral-700 ${v.previsto > 0 && v.gasto > v.previsto ? 'border-red-300 text-red-700' : ''}">${escaparHtml(nomeDe(id))}: ${fmtHoras(v.gasto)} / ${fmtHoras(v.previsto)}</span>`)
+          .map(([id, v]) => `<span class="px-2 py-0.5 rounded-full bg-neutral-100 border text-[10px] font-semibold ${v.previsto > 0 && v.gasto > v.previsto ? 'border-red-300 text-red-700' : 'border-neutral-200 text-neutral-700'}">${escaparHtml(nomeDe(id))}: ${fmtHoras(v.gasto)} / ${fmtHoras(v.previsto)}</span>`)
           .join('');
 
         const proxima = tp.filter(t => t.status !== 'Concluído' && t.prazo >= hoje).sort((a, b) => a.prazo.localeCompare(b.prazo))[0];
@@ -3437,7 +3438,7 @@
   <script src="subatividades.js?v=2026122407"></script>
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
-  <script src="compras.js?v=2027010701"></script>
+  <script src="compras.js?v=2027010901"></script>
   <script src="tempo-real.js?v=2027010801"></script>
   <script src="editar-atividade.js?v=2026122407"></script>
   <script src="admin.js?v=2027010201"></script>
@@ -3446,7 +3447,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
-  <script src="projetos-pagina.js?v=2027010701"></script>
+  <script src="projetos-pagina.js?v=2027010901"></script>
   <script src="layout.js?v=2027010801"></script>
 </body>
 </html>
