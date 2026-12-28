@@ -882,7 +882,7 @@ function cmpModalRealocar() {
   }
   cmpAbrirModal('Realocar verba entre pilares', `
     <form onsubmit="cmpRealocar(event)" class="space-y-4">
-      <p class="text-xs text-neutral-600">A verba sai do orçado do pilar de origem e entra no de destino. Fica registrada no histórico de realocações do Orçamento & Budget.</p>
+      <p class="text-xs text-neutral-600">A verba sai do orçado do pilar de origem e entra no de destino. Fica registrada no histórico de realocações (guia Projetos).</p>
       <div><label class="${CMP_ROTULO}">De (origem) *</label><select id="cmpRealocOrigem" required class="${CMP_CAMPO}">${origens.join('')}</select></div>
       <div><label class="${CMP_ROTULO}">Para (destino) *</label><select id="cmpRealocDestino" required class="${CMP_CAMPO}">${destinos.join('')}</select></div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
