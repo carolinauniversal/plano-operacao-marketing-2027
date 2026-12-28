@@ -33,7 +33,6 @@ function rtRedesenhar() {
 
   renderizarKanbanGeral();
   if (!document.getElementById('colab-tela-dashboard').classList.contains('hidden')) renderizarDashboardColaborador();
-  if (pode('orcamento.ver')) renderizarPainelAndamento();
   if (pode('atividades.receber')) renderizarBannerEmProducao('gestor-em-producao');
   renderizarSolicitacoesAcesso();
   if (typeof admAoAtualizarDados === 'function') admAoAtualizarDados(); // admin.js (se estiver aberta)
