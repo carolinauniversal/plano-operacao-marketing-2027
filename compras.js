@@ -1088,7 +1088,7 @@ function cmpAbrirFormulario(compraId = null) {
           </div>
           <div>
             <div class="flex justify-between items-end mb-1">
-              <p class="${CMP_ROTULO} mb-0">Vencimentos</p>
+              <p class="${CMP_ROTULO.replace(' mb-1', '')} mb-0">Vencimentos</p>
               <p class="text-[11px] text-neutral-500">Ajuste datas e valores se precisar. Marque "paga" para registrar o que já foi pago.</p>
             </div>
             <div class="max-h-60 overflow-y-auto border border-neutral-200 rounded">
