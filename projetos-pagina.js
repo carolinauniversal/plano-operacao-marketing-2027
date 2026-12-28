@@ -6,7 +6,16 @@
 
 const PJ_HORAS_DIA = 8;
 const PJ_SITUACOES = { ativo: 'Ativo', suspenso: 'Suspenso', encerrado: 'Encerrado' };
-const PJ_TIPOS_PLANO = { estrategico: 'Estratégico', digital: 'Mídias Digitais' };
+const PJ_TIPOS_PLANO = { estrategico: 'Estratégico', digital: 'Mídias Digitais', operacional: 'Despesas operacionais' };
+
+// Plano de despesas operacionais: os "projetos" são centros de custo (sem cronograma nem atividades)
+const pjPlanoDe = p => p && planos.find(pl => pl.id === p.planoId);
+function pjEhCentroDeCusto(p) { const pl = pjPlanoDe(p); return !!pl && pl.tipo === 'operacional'; }
+// Projeto/centro de um plano sem verba prévia: gastos não "estouram" e o pagamento não pede cobertura
+function pjSemVerba(projetoId) {
+  const pl = pjPlanoDe(projetos.find(p => p.id === projetoId));
+  return !!pl && pl.controla_orcamento === false;
+}
 const PJ_SELO = {
   no_prazo: { rotulo: 'No prazo', icone: '✓', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
   risco: { rotulo: 'Em risco', icone: '!', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
@@ -216,7 +225,9 @@ function pjHtmlLista() {
     return termos.every(x => norm(p.nome).includes(x));
   });
   const resumos = new Map(visiveis.map(p => [p.id, pjResumo(p)]));
-  const conta = selo => visiveis.filter(p => resumos.get(p.id).c.selo === selo).length;
+  // Centros de custo (despesas operacionais) não têm cronograma: ficam fora da contagem de prazo
+  const comPrazo = visiveis.filter(p => !pjEhCentroDeCusto(p));
+  const conta = selo => comPrazo.filter(p => resumos.get(p.id).c.selo === selo).length;
   const tile = (rotulo, valor, detalhe, cor) => `
     <div class="bg-white rounded-xl border border-neutral-200 border-l-4 p-3" style="border-left-color:${cor}">
       <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
@@ -260,7 +271,7 @@ function pjHtmlLista() {
     </div>
 
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-      ${tile('Projetos', visiveis.length, 'no filtro escolhido', '#18181b')}
+      ${tile('Projetos', comPrazo.length, visiveis.length > comPrazo.length ? `e ${visiveis.length - comPrazo.length} centro(s) de custo` : 'no filtro escolhido', '#18181b')}
       ${tile('No prazo', conta('no_prazo'), 'previsão dentro do fim', REL_COR.bom)}
       ${tile('Em risco', conta('risco'), 'atrasos ou folga curta', REL_COR.alerta)}
       ${tile('Estourados', conta('estourado'), 'previsão depois do fim', REL_COR.critico)}
@@ -272,11 +283,11 @@ function pjHtmlLista() {
       <section class="space-y-3">
         <div class="flex items-end justify-between gap-2 border-b-2 border-neutral-900 pb-1">
           <h3 class="text-base font-black uppercase tracking-wide text-neutral-900">${escaparHtml(g.nome)}</h3>
-          ${g.tipo ? `<span class="flex flex-wrap items-center gap-3"><span class="text-[11px] font-bold text-neutral-500">Plano ${PJ_TIPOS_PLANO[g.tipo]} · ${g.itens.length} ${g.tipo === 'digital' ? 'programa(s)' : 'projeto(s)'}</span>
+          ${g.tipo ? `<span class="flex flex-wrap items-center gap-3"><span class="text-[11px] font-bold text-neutral-500">Plano ${PJ_TIPOS_PLANO[g.tipo]} · ${g.itens.length} ${g.tipo === 'digital' ? 'programa(s)' : g.tipo === 'operacional' ? 'centro(s) de custo' : 'projeto(s)'}</span>
             <button type="button" onclick="pjAbrirPlano('${g.id}')" class="px-2.5 py-1 border border-neutral-300 rounded text-[11px] font-bold hover:bg-neutral-100">Abrir plano →</button></span>` : ''}
         </div>
-        ${g.itens.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>`
-          : `<p class="text-xs text-neutral-400">Nenhum ${g.tipo === 'digital' ? 'programa' : 'projeto'} ainda. Use "Abrir plano" para cadastrar.</p>`}
+        ${g.itens.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">${g.itens.map(p => g.tipo === 'operacional' ? pjHtmlCartaoCusto(p, resumos.get(p.id)) : pjHtmlCartao(p, resumos.get(p.id))).join('')}</div>`
+          : `<p class="text-xs text-neutral-400">Nenhum ${g.tipo === 'digital' ? 'programa' : g.tipo === 'operacional' ? 'centro de custo' : 'projeto'} ainda. Use "Abrir plano" para cadastrar.</p>`}
       </section>`).join('') || '<p class="text-xs text-neutral-400 py-6 text-center">Nenhum projeto no filtro escolhido.</p>'}`;
 }
 
@@ -306,6 +317,34 @@ function pjHtmlPontosAtencao(lista) {
       }).join('')}</ul>
       ${itens.length > max ? `<p class="text-[10px] text-neutral-500 mt-2">E mais ${itens.length - max}. Abra o projeto ou o Kanban para ver todas.</p>` : ''}
     </details>`;
+}
+
+// Valores de um centro de custo (ou de qualquer projeto): orçado, gasto, compras em aberto e saldo
+function pjFinanceiro(p) {
+  const orcado = p.pilares.reduce((s, x) => s + Number(x.orcado || 0), 0);
+  const gasto = p.pilares.reduce((s, x) => s + gastoDoPilar(x.id), 0);
+  const aberto = typeof cmpAbertoDoPilar === 'function' ? p.pilares.reduce((s, x) => s + cmpAbertoDoPilar(x.id), 0) : 0;
+  const lancamentos = gastos.filter(g => g.projetoId === p.id).length;
+  return { orcado, gasto, aberto, saldo: orcado - gasto, lancamentos, semVerba: pjSemVerba(p.id) };
+}
+
+function pjHtmlCartaoCusto(p) {
+  const f = pjFinanceiro(p);
+  const pct = f.orcado > 0 ? Math.round((f.gasto / f.orcado) * 100) : null;
+  return `
+    <button type="button" onclick="pjAbrirProjeto('${p.id}')" class="text-left bg-white rounded-xl border border-neutral-200 hover:border-neutral-900 hover:shadow-md transition p-4 space-y-2.5 min-w-0">
+      <div class="flex justify-between items-start gap-2">
+        <h4 class="text-sm font-black text-neutral-900 break-words min-w-0">${escaparHtml(p.nome)}</h4>
+        <span class="shrink-0 px-2 py-0.5 rounded border text-[10px] font-black uppercase ${p.situacao === 'ativo' ? 'border-neutral-300 text-neutral-600' : 'border-neutral-300 text-neutral-400'}">${f.semVerba && !f.orcado ? 'Sem verba prévia' : 'Com verba'}</span>
+      </div>
+      <p class="text-xl font-black text-neutral-900">${formatarMoeda(f.gasto)} <span class="text-[11px] font-semibold text-neutral-500">gasto${f.orcado ? ` de ${formatarMoeda(f.orcado)}` : ''}</span></p>
+      ${pct != null ? `<div class="h-1.5 rounded bg-neutral-100 overflow-hidden"><div class="h-full ${pct > 100 ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${Math.min(100, pct)}%"></div></div>` : ''}
+      <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-neutral-600">
+        <span>${f.lancamentos} lançamento(s)</span>
+        ${f.aberto ? `<span class="font-bold text-amber-700">${formatarMoeda(f.aberto)} a pagar</span>` : ''}
+        ${p.descricao ? `<span class="text-neutral-400 truncate max-w-full">${escaparHtml(p.descricao)}</span>` : ''}
+      </div>
+    </button>`;
 }
 
 function pjHtmlCartao(p, r) {
@@ -341,7 +380,41 @@ function pjHtmlCartao(p, r) {
 // ---------------------------------------------------------------------------
 // Página do projeto
 // ---------------------------------------------------------------------------
+function pjHtmlPaginaCusto(p) {
+  const pl = pjPlanoDe(p);
+  const f = pjFinanceiro(p);
+  const tile = (rotulo, valor, detalhe, cor = null) => `
+    <div class="bg-white rounded-xl border border-neutral-200 p-3 ${cor ? 'border-l-4' : ''}" ${cor ? `style="border-left-color:${cor}"` : ''}>
+      <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">${rotulo}</p>
+      <p class="text-xl font-black text-neutral-900 leading-tight mt-1">${valor}</p>
+      <p class="text-[10px] text-neutral-500">${detalhe}</p>
+    </div>`;
+  return `
+    <button type="button" onclick="pjAbrirPlano('${p.planoId}')" class="text-xs font-bold text-neutral-600 hover:text-red-600">← ${escaparHtml(pl ? pl.nome : 'Plano')}</button>
+    <div class="glass-card rounded-xl border border-neutral-200 p-4 space-y-2">
+      <div class="flex flex-wrap justify-between items-start gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">Centro de custo · ${pl ? escaparHtml(pl.nome) : ''} · ${PJ_SITUACOES[p.situacao] || 'Ativo'}</p>
+          <h2 class="text-xl font-black text-neutral-900 break-words">${escaparHtml(p.nome)}</h2>
+          ${p.descricao ? `<p class="text-xs text-neutral-600 mt-1">${escaparHtml(p.descricao)}</p>` : ''}
+        </div>
+        ${pode('projetos.alterar') ? `<button type="button" onclick="pjAbrirEdicao('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">Editar situação e período</button>` : ''}
+      </div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      ${tile('Gasto', formatarMoeda(f.gasto), `${f.lancamentos} lançamento(s)`, '#ef4444')}
+      ${tile('Verba', f.orcado ? formatarMoeda(f.orcado) : 'Sem verba prévia', f.orcado ? `${Math.round((f.gasto / f.orcado) * 100)}% consumido` : 'despesas lançadas conforme surgem', '#3b82f6')}
+      ${tile('A pagar', formatarMoeda(f.aberto), 'parcelas de compras em aberto', '#f59e0b')}
+      ${tile('Saldo', f.orcado ? formatarMoeda(f.saldo) : '—', f.orcado ? (f.saldo < 0 ? 'acima da verba' : 'disponível') : 'sem verba definida', f.orcado && f.saldo < 0 ? REL_COR.critico : '#10b981')}
+    </div>
+    ${podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver') ? pjHtmlOrcamento(p) : ''}
+    <section id="pj-sec-docs" class="scroll-mt-24 space-y-2 pb-6">${pjTitulo('Documentos', 'Contratos, propostas ou o detalhamento (PDF)')}${typeof paBlocoProjeto === 'function' ? (paBlocoProjeto(p) || '<p class="text-xs text-neutral-400">Nenhum PDF anexado.</p>') : ''}
+      ${pode('projetos.excluir') ? `<div class="pt-4 text-right"><button type="button" onclick="pjExcluirProjeto('${p.id}')" class="text-[11px] font-bold text-red-700 hover:underline">Excluir centro de custo…</button>
+        <p class="text-[10px] text-neutral-500">Só é possível excluir sem gastos ou compras. Para deixar de usar mantendo o histórico, use a situação "Encerrado".</p></div>` : ''}</section>`;
+}
+
 function pjHtmlPagina(p) {
+  if (pjEhCentroDeCusto(p)) return pjHtmlPaginaCusto(p);
   const r = pjResumo(p);
   const c = r.c;
   const plano = planos.find(pl => pl.id === p.planoId);
@@ -670,15 +743,17 @@ function pjHtmlOrcamento(p) {
   const linhasPilar = p.pilares.map(pil => {
     const orcado = Number(pil.orcado || 0), gasto = gastoDoPilar(pil.id), saldo = saldoDoPilar(pil);
     const aberto = typeof cmpAbertoDoPilar === 'function' ? cmpAbertoDoPilar(pil.id) : 0;
-    const pct = orcado > 0 ? Math.min(100, (gasto / orcado) * 100) : (gasto > 0 ? 100 : 0);
+    const semVerba = orcado === 0 && pjSemVerba(p.id); // gasto sem orçamento prévio não é estouro
+    const pct = orcado > 0 ? Math.min(100, (gasto / orcado) * 100) : (gasto > 0 && !semVerba ? 100 : 0);
     return `
       <tr class="hover:bg-neutral-50">
         <td class="py-1.5 pr-2 font-bold text-neutral-900">${escaparHtml(pil.nome)}
-          <div class="mt-1 h-1.5 rounded bg-neutral-100 overflow-hidden max-w-[14rem]"><div class="h-full ${saldo < 0 ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${pct}%"></div></div></td>
+          <div class="mt-1 h-1.5 rounded bg-neutral-100 overflow-hidden max-w-[14rem]"><div class="h-full ${saldo < 0 && !semVerba ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${pct}%"></div></div></td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(orcado)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(gasto)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${aberto ? formatarMoeda(aberto) : '—'}</td>
-        <td class="py-1.5 text-right whitespace-nowrap font-bold ${saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${formatarMoeda(saldo)}
+        <td class="py-1.5 text-right whitespace-nowrap font-bold ${semVerba ? 'text-neutral-400' : saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${semVerba ? 'sem verba' : formatarMoeda(saldo)}
+          ${pjEhCentroDeCusto(p) && pode('projetos.alterar') ? `<button type="button" onclick="pjDefinirVerba('${p.id}', '${pil.id}')" class="ml-2 text-[10px] font-bold text-neutral-700 hover:underline" title="Definir a verba deste pilar">Verba</button>` : ''}
           ${pode('projetos.excluir') ? `<button type="button" onclick="excluirPilar('${p.id}', '${pil.id}').then(pjRenderizar)" class="ml-2 text-[10px] font-bold text-red-700 hover:underline" title="Excluir pilar">Excluir</button>` : ''}</td>
       </tr>`;
   }).join('');
@@ -714,7 +789,7 @@ function pjHtmlOrcamento(p) {
           <tbody class="divide-y divide-neutral-100">${linhasPilar}</tbody></table></div>` : '<p class="text-xs text-neutral-400">Nenhum pilar cadastrado.</p>'}
         ${verCompras ? `
           <div class="pt-2 border-t border-neutral-100">
-            <p class="text-xs font-black uppercase text-neutral-800 mb-2">Compras do projeto <span class="text-neutral-400">(${compras.length})</span></p>
+            <p class="text-xs font-black uppercase text-neutral-800 mb-2">Compras <span class="text-neutral-400">(${compras.length})</span></p>
             ${compras.length ? `<div class="overflow-x-auto custom-scrollbar max-h-80"><table class="w-full text-left text-[11px] text-neutral-700">
               <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
                 <th class="${th}">Data</th><th class="${th}">Fornecedor</th><th class="${th}">Pilar</th><th class="${th} text-right">Total</th><th class="${th} text-right">Pago</th><th class="py-1.5 text-right">Situação</th></tr></thead>
@@ -722,6 +797,28 @@ function pjHtmlOrcamento(p) {
           </div>` : ''}
       </div>
     </section>`;
+}
+
+// Centros de custo: a verba de cada pilar pode ser definida ou ajustada aqui (fica no log de auditoria)
+async function pjDefinirVerba(projetoId, pilarId) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const p = projetos.find(x => x.id === projetoId);
+  const pil = p && p.pilares.find(x => x.id === pilarId);
+  if (!pil) return;
+  const r = await abrirDialogo({
+    titulo: `Verba de "${pil.nome}"`,
+    mensagem: `${p.nome}\nVerba atual: ${pil.orcado ? formatarMoeda(pil.orcado) : 'sem verba'} · Gasto: ${formatarMoeda(gastoDoPilar(pil.id))}\n\nInforme a verba do ano para este pilar. Use 0 para "sem verba prévia" (os gastos continuam sendo lançados).`,
+    campoTexto: { rotulo: 'Verba (R$) *', placeholder: 'Ex: 12000', obrigatorio: true },
+    botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Salvar verba', valor: 'ok', estilo: 'vermelho' }]
+  });
+  if (r.valor !== 'ok') return;
+  const valor = Number(String(r.texto).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  if (!Number.isFinite(valor) || valor < 0) { notificar('Informe um valor válido (0 ou mais).', 'erro'); return; }
+  const { data, error } = await clienteSupabase.from('pilares_investimento').update({ valor_orcado: Math.round(valor * 100) / 100 }).eq('id', pilarId).select('id');
+  if (error || !data || !data.length) { notificar(`Não foi possível salvar: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro'); return; }
+  notificar(`Verba de "${pil.nome}" definida em ${formatarMoeda(valor)}.`);
+  await recarregarDados();
+  pjRenderizar();
 }
 
 function pjLancarDespesa(projetoId) {
@@ -976,7 +1073,22 @@ function pjHtmlPlano(pl) {
       </div>
     </section>` : '';
 
+  const custo = pl.tipo === 'operacional';
+  const linhaCusto = p => {
+    const f = pjFinanceiro(p);
+    return `
+      <tr class="hover:bg-neutral-50">
+        <td class="${th}"><button type="button" onclick="pjAbrirProjeto('${p.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${escaparHtml(p.nome)}</button>
+          ${p.descricao ? `<div class="text-[10px] text-neutral-500">${escaparHtml(p.descricao)}</div>` : ''}</td>
+        <td class="${th} text-right whitespace-nowrap">${f.orcado ? formatarMoeda(f.orcado) : '<span class="text-neutral-400">sem verba</span>'}</td>
+        <td class="${th} text-right whitespace-nowrap font-bold">${formatarMoeda(f.gasto)}</td>
+        <td class="${th} text-right whitespace-nowrap">${f.aberto ? formatarMoeda(f.aberto) : '—'}</td>
+        <td class="${th}">${PJ_SITUACOES[p.situacao] || p.situacao}</td>
+        <td class="py-1.5 text-right whitespace-nowrap">${pode('compras.inserir') ? `<button type="button" onclick="pjLancarDespesa('${p.id}')" class="text-[11px] font-bold text-red-700 hover:underline">+ Despesa</button>` : ''}</td>
+      </tr>`;
+  };
   const linhaProjeto = p => {
+    if (custo) return linhaCusto(p);
     const pe = pilaresEditoriais.find(x => x.id === p.pilarEditorialId);
     return `
       <tr class="hover:bg-neutral-50">
@@ -1005,17 +1117,76 @@ function pjHtmlPlano(pl) {
     </div>
     ${pilaresHtml}
     <section class="space-y-2 pb-6">
-      ${pjTitulo(digital ? 'Programas' : 'Projetos', digital ? 'Quadros e programas do plano: entram e saem ao longo do ano' : 'Projetos do plano')}
+      ${pjTitulo(digital ? 'Programas' : custo ? 'Centros de custo' : 'Projetos', digital ? 'Quadros e programas do plano: entram e saem ao longo do ano' : custo ? 'Custos que não são projetos: licenças, equipamentos, ações fora do planejado...' : 'Projetos do plano')}
       <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
-        ${inserir ? `<div class="flex justify-end">${digital ? btn('+ Novo programa', `pjAbrirFormPrograma('${pl.id}', null)`, 'bg-black hover:bg-neutral-800 text-white') : btn('+ Novo projeto', 'abrirModalNovoProjeto()', 'bg-black hover:bg-neutral-800 text-white')}</div>` : ''}
+        ${inserir ? `<div class="flex justify-end">${digital ? btn('+ Novo programa', `pjAbrirFormPrograma('${pl.id}', null)`, 'bg-black hover:bg-neutral-800 text-white')
+          : btn(custo ? '+ Novo centro de custo' : '+ Novo projeto', `pjNovoProjetoNoPlano('${pl.id}')`, 'bg-black hover:bg-neutral-800 text-white')}</div>` : ''}
+        ${custo && doPlano.length ? (() => { const tot = doPlano.map(pjFinanceiro); const soma = k => tot.reduce((s, x) => s + x[k], 0);
+          return `<p class="text-[11px] text-neutral-600">Total do plano: <strong class="text-neutral-900">${formatarMoeda(soma('gasto'))}</strong> gasto${soma('orcado') ? ` de ${formatarMoeda(soma('orcado'))} de verba` : ''} · <strong class="text-neutral-900">${formatarMoeda(soma('aberto'))}</strong> a pagar</p>`; })() : ''}
         ${doPlano.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
           <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+            ${custo ? `<th class="${th}">Centro de custo</th><th class="${th} text-right">Verba</th><th class="${th} text-right">Gasto</th><th class="${th} text-right">A pagar</th><th class="${th}">Situação</th><th></th>` : `
             <th class="${th}">${digital ? 'Programa' : 'Projeto'}</th>${digital ? `<th class="${th}">Pilar editorial</th><th class="${th}">Frequência</th><th class="${th}">Canais</th>` : ''}
-            <th class="${th}">Período</th><th class="${th}">Situação</th><th></th></tr></thead>
+            <th class="${th}">Período</th><th class="${th}">Situação</th><th></th>`}</tr></thead>
           <tbody class="divide-y divide-neutral-100">${doPlano.filter(p => p.situacao === 'ativo').map(linhaProjeto).join('')}${doPlano.filter(p => p.situacao !== 'ativo').map(linhaProjeto).join('')}</tbody></table></div>`
           : `<p class="text-xs text-neutral-400">Nenhum ${digital ? 'programa' : 'projeto'} neste plano ainda.</p>`}
       </div>
     </section>`;
+}
+
+// Quadro do Orçamento & Budget: verba, gasto, a pagar e saldo de cada plano (index.html chama)
+function pjHtmlOrcamentoPorPlano() {
+  const grupos = [...planos, { id: null, nome: 'Sem plano', tipo: null, controla_orcamento: true }]
+    .map(pl => {
+      const ps = projetos.filter(p => (p.planoId || null) === pl.id);
+      const f = ps.map(pjFinanceiro);
+      const soma = k => f.reduce((s, x) => s + x[k], 0);
+      return { pl, n: ps.length, orcado: soma('orcado'), gasto: soma('gasto'), aberto: soma('aberto') };
+    }).filter(g => g.n);
+  if (!grupos.length) return '';
+  const total = k => grupos.reduce((s, g) => s + g[k], 0);
+  const th = 'p-3';
+  const linha = g => {
+    const pct = g.orcado > 0 ? (g.gasto / g.orcado) * 100 : null;
+    const rot = g.pl.tipo === 'operacional' ? 'centro(s) de custo' : g.pl.tipo === 'digital' ? 'programa(s)' : 'projeto(s)';
+    return `
+      <tr class="hover:bg-neutral-50">
+        <td class="${th}">${g.pl.id ? `<button type="button" onclick="pjAbrirPlano('${g.pl.id}')" class="font-bold text-neutral-900 hover:text-red-600 hover:underline text-left">${escaparHtml(g.pl.nome)}</button>` : `<span class="font-bold">${escaparHtml(g.pl.nome)}</span>`}
+          <div class="text-[10px] text-neutral-500">${g.pl.tipo ? PJ_TIPOS_PLANO[g.pl.tipo] + ' · ' : ''}${g.n} ${rot}${g.pl.controla_orcamento === false ? ' · sem verba prévia' : ''}</div></td>
+        <td class="${th} text-right whitespace-nowrap">${g.orcado ? formatarMoeda(g.orcado) : '<span class="text-neutral-400">—</span>'}</td>
+        <td class="${th} text-right whitespace-nowrap font-bold">${formatarMoeda(g.gasto)}</td>
+        <td class="${th} text-right whitespace-nowrap">${g.aberto ? formatarMoeda(g.aberto) : '—'}</td>
+        <td class="${th} text-right whitespace-nowrap ${g.orcado && g.gasto > g.orcado ? 'text-red-700 font-bold' : ''}">${g.orcado ? formatarMoeda(g.orcado - g.gasto) : '—'}</td>
+        <td class="${th} text-right whitespace-nowrap">${pct == null ? '—' : `${pct.toFixed(1).replace('.', ',')}%`}</td>
+      </tr>`;
+  };
+  return `
+    <div class="glass-card rounded-xl border border-neutral-200 overflow-hidden">
+      <div class="p-4 border-b border-neutral-200 flex flex-wrap justify-between items-end gap-2">
+        <div><h3 class="font-bold text-sm text-neutral-900">Orçamento por plano</h3>
+          <p class="text-xs text-neutral-500">Projetos, mídias digitais e despesas operacionais (custos que não são projetos, como licenças, equipamentos e ações fora do planejado).</p></div>
+        ${pode('compras.inserir') ? '<button type="button" onclick="navegarGestor(\'compras\'); cmpAbrirFormulario()" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">+ Lançar despesa</button>' : ''}
+      </div>
+      <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-xs text-neutral-700">
+        <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
+          <th class="${th}">Plano</th><th class="${th} text-right">Verba</th><th class="${th} text-right">Gasto</th><th class="${th} text-right">A pagar</th><th class="${th} text-right">Saldo</th><th class="${th} text-right">% executado</th></tr></thead>
+        <tbody class="divide-y divide-neutral-100">${grupos.map(linha).join('')}</tbody>
+        <tfoot class="font-bold border-t-2 border-neutral-300"><tr>
+          <td class="${th}">Total</td><td class="${th} text-right">${formatarMoeda(total('orcado'))}</td><td class="${th} text-right">${formatarMoeda(total('gasto'))}</td>
+          <td class="${th} text-right">${formatarMoeda(total('aberto'))}</td><td class="${th} text-right">${formatarMoeda(total('orcado') - total('gasto'))}</td>
+          <td class="${th} text-right">${total('orcado') ? `${((total('gasto') / total('orcado')) * 100).toFixed(1).replace('.', ',')}%` : '—'}</td></tr></tfoot>
+      </table></div>
+    </div>`;
+}
+
+// Novo projeto (ou centro de custo) já no plano escolhido
+function pjNovoProjetoNoPlano(planoId) {
+  abrirModalNovoProjeto();
+  const sel = pjEl('novoProjetoPlano');
+  if (sel) sel.value = planoId;
+  const pl = planos.find(x => x.id === planoId);
+  const titulo = document.querySelector('#modalNovoProjeto h3');
+  if (titulo) titulo.textContent = pl && pl.tipo === 'operacional' ? 'Novo centro de custo' : 'Novo projeto';
 }
 
 // --- Janela genérica do módulo ---
