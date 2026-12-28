@@ -234,7 +234,8 @@ function lyEstilhacar(x, y, qtd = 10, alcance = 150, area = null) {
 
 // ===== Vidro em 3D: inclina na direção do cursor, com reflexo de luz =====
 const LY_SELETOR_3D = '.vidro-tinto, .glass-card, #app-conteudo .bg-white.rounded-xl, #app-conteudo .bg-white.rounded-2xl, #app-conteudo div.bg-white.rounded-lg';
-let lyAlvo3d = null, lyQuadro3d = 0;
+const LY_INTERATIVOS = 'button, a[href], input, select, textarea, label, summary, [onclick], [role="button"], [contenteditable="true"]';
+let lyAlvo3d = null, lyQuadro3d = 0, lyAlvoBruto = null, lyAlvoInclina = false;
 function lySair3d(el) {
   if (!el) return;
   el.style.transform = '';
@@ -245,8 +246,14 @@ function lySair3d(el) {
 function lyMover3d(ev) {
   if (!lyEfeitosCompletos() || ev.pointerType === 'touch') return;
   const alvo = ev.target.closest && ev.target.closest(LY_SELETOR_3D);
-  // Cartões do Kanban não inclinam: o movimento tirava os botões (Aprovar, Retomar, Concluir) de baixo do cursor e o clique se perdia
-  const el = alvo && alvo.closest('#app-conteudo') && !alvo.classList.contains('kb-cartao') ? alvo : null;
+  // Só inclinam blocos que apenas mostram informação. Cartões e painéis com botões, campos, links ou clique
+  // (Kanban, Grupos e permissões, listas...) ficam parados: o movimento tirava o alvo de baixo do cursor e o clique se perdia.
+  if (alvo !== lyAlvoBruto) {
+    lyAlvoBruto = alvo;
+    lyAlvoInclina = !!alvo && !!alvo.closest('#app-conteudo') && !alvo.classList.contains('kb-cartao')
+      && !alvo.matches('[onclick]') && !alvo.closest('[onclick]') && !alvo.querySelector(LY_INTERATIVOS);
+  }
+  const el = lyAlvoInclina ? alvo : null;
   if (el !== lyAlvo3d) { lySair3d(lyAlvo3d); lyAlvo3d = el; }
   if (!el) return;
   // Sobre botões, links e campos o cartão fica parado, para o clique acertar o alvo
