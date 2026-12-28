@@ -647,8 +647,10 @@ function relExecutivo(D) {
   const realizadoAcum = relSoma(D.gastosProj, g => g.valor);
   const realizadoPer = relSoma(D.gastosPer, g => g.valor);
   const execucao = relPct(realizadoAcum, orcado);
-  const deficit = relSoma(pilares, p => Math.max(0, gastoDoPilar(p.id) - p.orcado));
-  const estourados = pilares.filter(p => gastoDoPilar(p.id) > p.orcado).length;
+  // Estouro só onde há verba controlada (planos sem verba prévia lançam gastos sem orçamento)
+  const pilaresComVerba = D.projetosSel.filter(p => !pjSemVerba(p.id) || p.pilares.some(x => x.orcado > 0)).flatMap(p => p.pilares.filter(x => !pjSemVerba(p.id) || x.orcado > 0));
+  const deficit = relSoma(pilaresComVerba, p => Math.max(0, gastoDoPilar(p.id) - p.orcado));
+  const estourados = pilaresComVerba.filter(p => gastoDoPilar(p.id) > p.orcado).length;
   const noPrazo = D.concluidasPer.filter(t => t.slaCumprido !== false).length;
   const horas = relSoma(D.sessoesSel, D.horasSessao);
   const leads = D.concluidasPer.filter(t => t.criadoEm && t.concluidoEm).map(t => (relData(t.concluidoEm) - relData(t.criadoEm)) / relDia);
@@ -667,7 +669,7 @@ function relExecutivo(D) {
   const pctPrazo = relPct(noPrazo, D.concluidasPer.length);
 
   // Visão executiva: só os números-chave (os demais indicadores ficam nas seções de cada assunto)
-  const selos = D.projetosSel.filter(p => p.situacao === 'ativo').map(p => ({ p, c: pjCronograma(p) }));
+  const selos = D.projetosSel.filter(p => p.situacao === 'ativo' && !pjEhCentroDeCusto(p)).map(p => ({ p, c: pjCronograma(p) }));
   const contaSelo = s => selos.filter(x => x.c.selo === s).length;
   const comDatas = selos.filter(x => !['sem_datas', 'suspenso', 'encerrado'].includes(x.c.selo));
   const comprometido = pode('compras.ver') && typeof cmpCompras !== 'undefined'
@@ -874,7 +876,8 @@ function relFinanceiro(D) {
 // ---------------------------------------------------------------------------
 function relPortfolio(D) {
   const dt = d => d ? d.toLocaleDateString('pt-BR') : '—';
-  const linhas = D.projetosSel.map(p => {
+  // Centros de custo (despesas operacionais) não têm cronograma: aparecem no Financeiro
+  const linhas = D.projetosSel.filter(p => !pjEhCentroDeCusto(p)).map(p => {
     const c = pjCronograma(p);
     const r = pjResumo(p);
     const plano = planos.find(pl => pl.id === p.planoId);
