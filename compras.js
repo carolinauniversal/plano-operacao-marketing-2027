@@ -776,13 +776,15 @@ function cmpModalPagar(parcelaId, voltar = null) {
   const c = p && cmpCompra(p.compraId);
   if (!c) return;
   const pilar = cmpPilar(c.projetoId, c.pilarId);
-  const saldo = pilar ? saldoDoPilar(pilar) : 0;
+  // Plano sem verba prévia (ex.: despesas operacionais): o pagamento não "estoura" o pilar
+  const semVerba = typeof pjSemVerba === 'function' && pjSemVerba(c.projetoId) && !(pilar && pilar.orcado > 0);
+  const saldo = semVerba ? Infinity : (pilar ? saldoDoPilar(pilar) : 0);
   cmpAbrirModal('Registrar pagamento', `
     <form data-parcela="${p.id}" onsubmit="cmpConfirmarPagamento(event, '${p.id}', ${voltar ? `'${voltar}'` : 'null'})" class="space-y-4">
       <div class="text-xs text-neutral-700 bg-neutral-50 border border-neutral-200 rounded p-3">
         <p class="font-bold text-neutral-900">${escaparHtml(c.fornecedor)} — ${escaparHtml(c.descricao)}</p>
         <p>${cmpCodigos(c)} · ${cmpRotuloParcela(p, c)} · vencimento ${formatarData(p.vencimento)} · ${formatarMoeda(p.valor)}</p>
-        <p class="mt-1">Lançado em: ${escaparHtml(cmpNomeProjeto(c.projetoId))} / ${escaparHtml(cmpNomePilar(c.projetoId, c.pilarId))} — saldo do pilar ${formatarMoeda(saldo)}</p>
+        <p class="mt-1">Lançado em: ${escaparHtml(cmpNomeProjeto(c.projetoId))} / ${escaparHtml(cmpNomePilar(c.projetoId, c.pilarId))} — ${semVerba ? 'sem verba prévia (o gasto entra no realizado, sem estouro)' : `saldo do pilar ${formatarMoeda(saldo)}`}</p>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="${CMP_ROTULO}">Pago em *</label><input type="date" id="cmpPagoEm" required value="${cmpHoje()}" class="${CMP_CAMPO}"></div>
@@ -1017,7 +1019,16 @@ function cmpAbrirFormulario(compraId = null) {
   const hoje = cmpHoje();
   cmpForm = { compraId: c ? c.id : null, refazer: !c };
 
-  const opcoesProjeto = projetos.map(p => `<option value="${cmpAttr(p.id)}" ${c && c.projetoId === p.id ? 'selected' : ''}>${escaparHtml(p.nome)}</option>`).join('');
+  // Projetos agrupados por plano (projetos, programas e centros de custo das despesas operacionais)
+  const opcaoProjeto = p => `<option value="${cmpAttr(p.id)}" ${c && c.projetoId === p.id ? 'selected' : ''}>${escaparHtml(p.nome)}</option>`;
+  const listaPlanos = typeof planos !== 'undefined' ? planos : [];
+  const ordenar = l => [...l].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opcoesProjeto = listaPlanos.length
+    ? [...listaPlanos.map(pl => ({ rot: pl.tipo === 'operacional' ? `${pl.nome} (centros de custo)` : pl.nome, itens: projetos.filter(p => p.planoId === pl.id) })),
+       { rot: 'Sem plano', itens: projetos.filter(p => !p.planoId || !listaPlanos.some(pl => pl.id === p.planoId)) }]
+        .filter(g => g.itens.length)
+        .map(g => `<optgroup label="${cmpAttr(g.rot)}">${ordenar(g.itens).map(opcaoProjeto).join('')}</optgroup>`).join('')
+    : projetos.map(opcaoProjeto).join('');
   const opcoesTipo = tiposGasto.map(t => `<option value="${cmpAttr(t.id)}" ${c && c.tipoId === t.id ? 'selected' : ''}>${escaparHtml(t.nome)}</option>`).join('');
   const opcoesPeriod = CMP_PERIODICIDADES.map(p => `<option value="${p.valor}" ${(c ? c.periodicidade : 'mensal') === p.valor ? 'selected' : ''}>${p.rotulo}</option>`).join('');
   const modalidade = c ? c.modalidade : 'avista';
@@ -1047,7 +1058,7 @@ function cmpAbrirFormulario(compraId = null) {
       </div>
       <div><label class="${CMP_ROTULO}">Descrição *</label><textarea id="cmpDescricao" rows="2" required maxlength="2000" placeholder="O que foi comprado e para quê" class="${CMP_CAMPO}">${escaparHtml(c ? c.descricao : '')}</textarea></div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div><label class="${CMP_ROTULO}">Projeto *</label><select id="cmpProjeto" required onchange="cmpFormPilares()" class="${CMP_CAMPO}"><option value="">Selecione...</option>${opcoesProjeto}</select></div>
+        <div><label class="${CMP_ROTULO}">Projeto ou centro de custo *</label><select id="cmpProjeto" required onchange="cmpFormPilares()" class="${CMP_CAMPO}"><option value="">Selecione...</option>${opcoesProjeto}</select></div>
         <div><label class="${CMP_ROTULO}">Pilar *</label><select id="cmpPilar" required onchange="cmpFormAtualizarResumo()" class="${CMP_CAMPO}"></select></div>
         <div><label class="${CMP_ROTULO}">Tipo de gasto *</label><select id="cmpTipo" required class="${CMP_CAMPO}"><option value="">Selecione...</option>${opcoesTipo}</select></div>
       </div>
