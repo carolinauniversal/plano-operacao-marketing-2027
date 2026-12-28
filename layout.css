@@ -413,6 +413,11 @@ body.menu-recolhido .menu-lateral .menu-badge { position: absolute; top: 0.2rem;
 #app-conteudo button, .fixed.inset-0 button { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 0.22s; transition-timing-function: var(--ios); }
 #app-conteudo button:hover:not(:disabled), .fixed.inset-0 button:hover:not(:disabled) { transform: translateY(-1px); }
 #app-conteudo button:active, .fixed.inset-0 button:active { transform: scale(0.96); }
+/* Botões de fluxo das atividades (Iniciar, Pausar, Retomar, Concluir, Aprovar, Devolver) e todos os botões dos cartões do Kanban ficam parados:
+   subir/afundar tirava o botão pequeno de baixo do cursor e o clique se perdia. A cor ao passar o mouse continua. */
+#app-conteudo .kb-cartao button:hover:not(:disabled), #app-conteudo .kb-cartao button:active,
+#app-conteudo button.bt-fluxo:hover:not(:disabled), #app-conteudo button.bt-fluxo:active,
+.fixed.inset-0 button.bt-fluxo:hover:not(:disabled), .fixed.inset-0 button.bt-fluxo:active { transform: none; }
 
 /* Camada dos estilhaços de vidro (layout.js) */
 #vidro-estilhacos { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
