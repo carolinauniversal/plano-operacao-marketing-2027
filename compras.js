@@ -554,7 +554,7 @@ function cmpHtmlComprometimento() {
     <div class="glass-card p-5 rounded-xl border border-neutral-200">
       <h3 class="text-base font-black text-neutral-900 mb-1">Comprometimento do orçamento</h3>
       <p class="text-[11px] text-neutral-500 mb-3"><span class="inline-block w-2 h-2 bg-emerald-500 rounded-sm"></span> pago &nbsp; <span class="inline-block w-2 h-2 bg-amber-400 rounded-sm"></span> comprometido em compras. Livre = orçado − pago − em aberto.</p>
-      ${linhas.join('') || cmpVazio('Nenhum pilar com orçamento ou compras.')}
+      ${linhas.join('') || cmpVazio('Nenhuma frente de trabalho com orçamento ou compras.')}
     </div>`;
 }
 
@@ -612,7 +612,7 @@ function cmpHtmlTabelaCompras() {
   return `
     <table class="w-full text-left text-xs text-neutral-700">
       <thead class="bg-neutral-100 text-neutral-800 uppercase font-black">
-        <tr><th class="p-2.5">RC</th><th class="p-2.5">NU</th><th class="p-2.5">Fornecedor / descrição</th><th class="p-2.5">Projeto / pilar</th><th class="p-2.5">Forma pgto</th><th class="p-2.5">Modalidade</th><th class="p-2.5 text-right">Total</th><th class="p-2.5 text-right">Pago</th><th class="p-2.5 text-right">Em aberto</th><th class="p-2.5">Próx. venc.</th><th class="p-2.5">Situação</th></tr>
+        <tr><th class="p-2.5">RC</th><th class="p-2.5">NU</th><th class="p-2.5">Fornecedor / descrição</th><th class="p-2.5">Projeto / frente de trabalho</th><th class="p-2.5">Forma pgto</th><th class="p-2.5">Modalidade</th><th class="p-2.5 text-right">Total</th><th class="p-2.5 text-right">Pago</th><th class="p-2.5 text-right">Em aberto</th><th class="p-2.5">Próx. venc.</th><th class="p-2.5">Situação</th></tr>
       </thead>
       <tbody class="divide-y divide-neutral-200">${linhas}</tbody>
       <tfoot class="bg-neutral-900 text-white font-black">
@@ -748,7 +748,7 @@ function cmpDetalhe(compraId) {
       ${info('Data da compra', formatarData(c.dataCompra))}
       ${info('Situação', cmpSeloCompra(r.situacao))}
       ${info('Projeto', escaparHtml(cmpNomeProjeto(c.projetoId)))}
-      ${info('Pilar', escaparHtml(cmpNomePilar(c.projetoId, c.pilarId)))}
+      ${info('Frente de Trabalho', escaparHtml(cmpNomePilar(c.projetoId, c.pilarId)))}
       ${info('Tipo de gasto', escaparHtml(cmpNomeTipo(c.tipoId)))}
       ${info('Forma de pagamento', escaparHtml(c.formaPgto))}
       ${info('Modalidade', escaparHtml(cmpRotuloModalidade(c, r)))}
@@ -757,7 +757,7 @@ function cmpDetalhe(compraId) {
       ${info('Em aberto', formatarMoeda(r.aberto))}
     </div>
     ${c.observacoes ? `<p class="text-xs text-neutral-600 bg-neutral-50 border border-neutral-200 rounded p-3 mb-4 whitespace-pre-line">${escaparHtml(c.observacoes)}</p>` : ''}
-    ${pilar ? `<p class="text-[11px] mb-3 ${livre < 0 ? 'text-red-700 font-bold' : 'text-neutral-500'}">Pilar "${escaparHtml(pilar.nome)}": ${livre < 0 ? `comprometido ${formatarMoeda(-livre)} acima do orçado` : `${formatarMoeda(livre)} livres depois de pagos e compras em aberto`}.</p>` : ''}
+    ${pilar ? `<p class="text-[11px] mb-3 ${livre < 0 ? 'text-red-700 font-bold' : 'text-neutral-500'}">Frente de Trabalho "${escaparHtml(pilar.nome)}": ${livre < 0 ? `comprometida ${formatarMoeda(-livre)} acima do orçado` : `${formatarMoeda(livre)} livres depois de pagos e compras em aberto`}.</p>` : ''}
     <div class="overflow-x-auto mb-4">
       <table class="w-full text-left text-xs text-neutral-700">
         <thead class="bg-neutral-100 text-neutral-800 uppercase font-black">
@@ -784,7 +784,7 @@ function cmpModalPagar(parcelaId, voltar = null) {
       <div class="text-xs text-neutral-700 bg-neutral-50 border border-neutral-200 rounded p-3">
         <p class="font-bold text-neutral-900">${escaparHtml(c.fornecedor)} — ${escaparHtml(c.descricao)}</p>
         <p>${cmpCodigos(c)} · ${cmpRotuloParcela(p, c)} · vencimento ${formatarData(p.vencimento)} · ${formatarMoeda(p.valor)}</p>
-        <p class="mt-1">Lançado em: ${escaparHtml(cmpNomeProjeto(c.projetoId))} / ${escaparHtml(cmpNomePilar(c.projetoId, c.pilarId))} — ${semVerba ? 'sem verba prévia (o gasto entra no realizado, sem estouro)' : `saldo do pilar ${formatarMoeda(saldo)}`}</p>
+        <p class="mt-1">Lançado em: ${escaparHtml(cmpNomeProjeto(c.projetoId))} / ${escaparHtml(cmpNomePilar(c.projetoId, c.pilarId))} — ${semVerba ? 'sem verba prévia (o gasto entra no realizado, sem estouro)' : `saldo da frente de trabalho ${formatarMoeda(saldo)}`}</p>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="${CMP_ROTULO}">Pago em *</label><input type="date" id="cmpPagoEm" required value="${cmpHoje()}" class="${CMP_CAMPO}"></div>
@@ -792,8 +792,8 @@ function cmpModalPagar(parcelaId, voltar = null) {
       </div>
       <p id="cmpAvisoPagamento" class="text-[11px] text-neutral-500">Juros ou desconto? Informe o valor efetivamente pago.</p>
       <div id="cmpEstouro" class="hidden border border-red-200 bg-red-50/60 rounded p-3 space-y-2 text-xs">
-        <label class="flex items-center gap-2 font-bold text-neutral-900"><input type="radio" name="cmpCobertura" value="deficit" checked onchange="cmpAlternarCobertura()"> Assumir o déficit (pilar fica acima do orçado)</label>
-        <label class="flex items-center gap-2 font-bold text-neutral-900"><input type="radio" name="cmpCobertura" value="realocar" onchange="cmpAlternarCobertura()"> Cobrir com verba de outro pilar</label>
+        <label class="flex items-center gap-2 font-bold text-neutral-900"><input type="radio" name="cmpCobertura" value="deficit" checked onchange="cmpAlternarCobertura()"> Assumir o déficit (a frente de trabalho fica acima do orçado)</label>
+        <label class="flex items-center gap-2 font-bold text-neutral-900"><input type="radio" name="cmpCobertura" value="realocar" onchange="cmpAlternarCobertura()"> Cobrir com verba de outra frente de trabalho</label>
         <div id="cmpBlocoDoador" class="hidden space-y-2 pl-6">
           <select id="cmpDoador" class="${CMP_CAMPO}"></select>
           <input type="text" id="cmpMotivoRealoc" maxlength="500" placeholder="Motivo da realocação" value="${cmpAttr(`Cobertura de pagamento: ${c.fornecedor} - ${c.descricao}`.slice(0, 500))}" class="${CMP_CAMPO}">
@@ -826,7 +826,7 @@ function cmpAvisoSaldoPagamento(saldo) {
   const deficit = arredondar(valor - saldo);
   if (deficit > 0) {
     aviso.className = 'text-[11px] text-red-700 font-bold';
-    aviso.textContent = `Este pagamento deixa o pilar ${formatarMoeda(deficit)} acima do orçado. Escolha como tratar:`;
+    aviso.textContent = `Este pagamento deixa a frente de trabalho ${formatarMoeda(deficit)} acima do orçado. Escolha como tratar:`;
     bloco.classList.remove('hidden');
     bloco.dataset.deficit = String(deficit);
     const p = cmpParcelas.find(x => x.id === bloco.closest('form').dataset.parcela);
@@ -834,7 +834,7 @@ function cmpAvisoSaldoPagamento(saldo) {
     const opcoes = cmpOpcoesDoadores(c ? c.pilarId : '', deficit);
     const sel = document.getElementById('cmpDoador');
     const atual = sel.value;
-    sel.innerHTML = opcoes.length ? opcoes.join('') : '<option value="">Nenhum pilar com saldo suficiente</option>';
+    sel.innerHTML = opcoes.length ? opcoes.join('') : '<option value="">Nenhuma frente de trabalho com saldo suficiente</option>';
     if (atual) sel.value = atual;
   } else {
     aviso.className = 'text-[11px] text-neutral-500';
@@ -858,7 +858,7 @@ async function cmpConfirmarPagamento(e, parcelaId, voltar) {
   let sucesso = 'Pagamento registrado e lançado no orçamento.';
   if (deficit > 0 && document.querySelector('input[name="cmpCobertura"]:checked').value === 'realocar') {
     const doador = document.getElementById('cmpDoador').value;
-    if (!doador) { notificar('Escolha um pilar com saldo suficiente ou assuma o déficit.', 'erro'); return; }
+    if (!doador) { notificar('Escolha uma frente de trabalho com saldo suficiente ou assuma o déficit.', 'erro'); return; }
     parametros.p_pilar_doador_id = doador;
     parametros.p_valor_realocado = deficit;
     parametros.p_justificativa = document.getElementById('cmpMotivoRealoc').value.trim() || 'Cobertura de pagamento de compra';
@@ -877,17 +877,17 @@ function cmpModalRealocar() {
   }));
   const origens = cmpOpcoesDoadores('', 0.01);
   if (destinos.length < 2 || !origens.length) {
-    notificar('É preciso ter ao menos dois pilares, e um deles com saldo, para realocar verba.', 'erro');
+    notificar('É preciso ter ao menos duas frentes de trabalho, e uma delas com saldo, para realocar verba.', 'erro');
     return;
   }
-  cmpAbrirModal('Realocar verba entre pilares', `
+  cmpAbrirModal('Realocar verba entre frentes de trabalho', `
     <form onsubmit="cmpRealocar(event)" class="space-y-4">
-      <p class="text-xs text-neutral-600">A verba sai do orçado do pilar de origem e entra no de destino. Fica registrada no histórico de realocações (guia Projetos).</p>
+      <p class="text-xs text-neutral-600">A verba sai do orçado da frente de trabalho de origem e entra na de destino. Fica registrada no histórico de realocações (guia Projetos).</p>
       <div><label class="${CMP_ROTULO}">De (origem) *</label><select id="cmpRealocOrigem" required class="${CMP_CAMPO}">${origens.join('')}</select></div>
       <div><label class="${CMP_ROTULO}">Para (destino) *</label><select id="cmpRealocDestino" required class="${CMP_CAMPO}">${destinos.join('')}</select></div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div><label class="${CMP_ROTULO}">Valor (R$) *</label><input type="number" step="0.01" min="0.01" id="cmpRealocValor" required class="${CMP_CAMPO} font-bold"></div>
-        <div class="md:col-span-2"><label class="${CMP_ROTULO}">Motivo *</label><input type="text" id="cmpRealocMotivo" required maxlength="500" placeholder="Por que a verba está mudando de pilar" class="${CMP_CAMPO}"></div>
+        <div class="md:col-span-2"><label class="${CMP_ROTULO}">Motivo *</label><input type="text" id="cmpRealocMotivo" required maxlength="500" placeholder="Por que a verba está mudando de frente de trabalho" class="${CMP_CAMPO}"></div>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t border-neutral-100">
         <button type="button" onclick="cmpFecharModal()" class="${CMP_BTN.neutro}">Cancelar</button>
@@ -900,7 +900,7 @@ async function cmpRealocar(e) {
   const origem = document.getElementById('cmpRealocOrigem').value;
   const destino = document.getElementById('cmpRealocDestino').value;
   const valor = parseFloat(document.getElementById('cmpRealocValor').value);
-  if (origem === destino) { notificar('Escolha pilares diferentes para origem e destino.', 'erro'); return; }
+  if (origem === destino) { notificar('Escolha frentes de trabalho diferentes para origem e destino.', 'erro'); return; }
   await cmpExecutar({ currentTarget: e.submitter }, () => cmpRpc('realocar_verba', {
     p_pilar_origem_id: origem,
     p_pilar_destino_id: destino,
@@ -1011,7 +1011,7 @@ function cmpOpcoesFormaPgto(atual) {
 function cmpAbrirFormulario(compraId = null) {
   if (!cmpPodeEditar(compraId ? 'alterar' : 'inserir')) return;
   if (!projetos.length || !tiposGasto.length) {
-    notificar('Cadastre ao menos um projeto com pilar e um tipo de gasto na página do projeto (guia Projetos) antes de lançar compras.', 'erro');
+    notificar('Cadastre ao menos um projeto com frente de trabalho e um tipo de gasto na página do projeto (guia Projetos) antes de lançar compras.', 'erro');
     return;
   }
   const c = compraId ? cmpCompra(compraId) : null;
@@ -1059,7 +1059,7 @@ function cmpAbrirFormulario(compraId = null) {
       <div><label class="${CMP_ROTULO}">Descrição *</label><textarea id="cmpDescricao" rows="2" required maxlength="2000" placeholder="O que foi comprado e para quê" class="${CMP_CAMPO}">${escaparHtml(c ? c.descricao : '')}</textarea></div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div><label class="${CMP_ROTULO}">Projeto ou centro de custo *</label><select id="cmpProjeto" required onchange="cmpFormPilares()" class="${CMP_CAMPO}"><option value="">Selecione...</option>${opcoesProjeto}</select></div>
-        <div><label class="${CMP_ROTULO}">Pilar *</label><select id="cmpPilar" required onchange="cmpFormAtualizarResumo()" class="${CMP_CAMPO}"></select></div>
+        <div><label class="${CMP_ROTULO}">Frente de Trabalho *</label><select id="cmpPilar" required onchange="cmpFormAtualizarResumo()" class="${CMP_CAMPO}"></select></div>
         <div><label class="${CMP_ROTULO}">Tipo de gasto *</label><select id="cmpTipo" required class="${CMP_CAMPO}"><option value="">Selecione...</option>${opcoesTipo}</select></div>
       </div>
 
@@ -1221,8 +1221,8 @@ function cmpFormAtualizarResumo() {
     const desta = novoAberto != null ? novoAberto : (original ? cmpResumo(original).aberto : 0);
     const livre = arredondar(saldoDoPilar(pilar) - cmpAbertoDoPilar(pilar.id, cmpForm.compraId) - desta);
     partes.push(livre < 0
-      ? `<span class="text-red-700 font-bold">Com esta compra o pilar "${escaparHtml(pilar.nome)}" fica comprometido ${formatarMoeda(-livre)} acima do orçado.</span>`
-      : `<span class="text-emerald-700">Depois desta compra o pilar "${escaparHtml(pilar.nome)}" ainda terá ${formatarMoeda(livre)} livres.</span>`);
+      ? `<span class="text-red-700 font-bold">Com esta compra a frente de trabalho "${escaparHtml(pilar.nome)}" fica comprometida ${formatarMoeda(-livre)} acima do orçado.</span>`
+      : `<span class="text-emerald-700">Depois desta compra a frente de trabalho "${escaparHtml(pilar.nome)}" ainda terá ${formatarMoeda(livre)} livres.</span>`);
   }
   alvo.innerHTML = partes.map(p => `<p>${p}</p>`).join('');
 }
@@ -1275,7 +1275,7 @@ function cmpExportarCSV() {
     const s = String(v == null ? '' : v);
     return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const cab = ['RC', 'NU', 'Fornecedor', 'Descrição', 'Projeto', 'Pilar', 'Tipo de gasto', 'Forma de pagamento', 'Modalidade', 'Data da compra', 'Parcela', 'Vencimento', 'Valor previsto', 'Situação', 'Pago em', 'Valor pago'];
+  const cab = ['RC', 'NU', 'Fornecedor', 'Descrição', 'Projeto', 'Frente de Trabalho', 'Tipo de gasto', 'Forma de pagamento', 'Modalidade', 'Data da compra', 'Parcela', 'Vencimento', 'Valor previsto', 'Situação', 'Pago em', 'Valor pago'];
   const linhas = [cab.join(';')];
   cmpCompras.filter(cmpCompraNoFiltro).forEach(c => {
     cmpParcelasDa(c.id).forEach(p => {
