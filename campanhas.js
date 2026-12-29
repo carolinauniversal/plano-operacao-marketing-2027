@@ -652,8 +652,8 @@ function cpDecidir(id) {
       <div>${admRotulo('cpDecResp', 'Responsável no Marketing')}<select id="cpDecResp" name="responsavel" class="${admCampo}">
         ${pessoas.map(u => `<option value="${u.id}" ${u.id === (c.responsavel_id || usuarioLogado.id) ? 'selected' : ''}>${escaparHtml(u.nome)}${u.id === usuarioLogado.id ? ' (você)' : ''}</option>`).join('')}</select></div>
       <div>${admRotulo('cpDecProjeto', 'Projeto da verba *')}<select id="cpDecProjeto" name="projeto" onchange="cpDecPilares()" class="${admCampo}"><option value="">Selecione...</option>${opProj}</select></div>
-      <div>${admRotulo('cpDecPilar', 'Pilar da verba *')}<select id="cpDecPilar" name="pilar" class="${admCampo}"></select></div>
-      <p class="sm:col-span-2 text-[11px] text-emerald-900">As atividades da campanha serão criadas neste projeto e pilar. Depois de aprovar, você será levado a planejá-las.</p>
+      <div>${admRotulo('cpDecPilar', 'Frente de Trabalho da verba *')}<select id="cpDecPilar" name="pilar" class="${admCampo}"></select></div>
+      <p class="sm:col-span-2 text-[11px] text-emerald-900">As atividades da campanha serão criadas neste projeto e nesta frente de trabalho. Depois de aprovar, você será levado a planejá-las.</p>
     </div>
     <div>${admRotulo('cpDecParecer', 'Parecer *')}<textarea id="cpDecParecer" name="parecer" rows="3" maxlength="4000" required class="${admCampo}" placeholder="Fundamento da decisão; na readequação, o que precisa mudar"></textarea></div>`,
     async (fd) => {
@@ -662,7 +662,7 @@ function cpDecidir(id) {
       if (decisao === 'aprovar') {
         const valor = fd.get('valor');
         if (valor === '' || valor === null) { notificar('Informe o valor aprovado.', 'erro'); return false; }
-        if (!fd.get('projeto') || !fd.get('pilar')) { notificar('Escolha o projeto e o pilar da verba.', 'erro'); return false; }
+        if (!fd.get('projeto') || !fd.get('pilar')) { notificar('Escolha o projeto e a frente de trabalho da verba.', 'erro'); return false; }
         Object.assign(parametros, { p_valor_aprovado: Number(valor), p_projeto_id: fd.get('projeto'), p_pilar_id: fd.get('pilar'), p_responsavel_id: fd.get('responsavel') || null });
       }
       const { error } = await clienteSupabase.rpc('campanha_decidir', parametros);
@@ -757,7 +757,7 @@ function cpPlanejar(id, aposAprovacao = false) {
   admAbrirModal(aposAprovacao ? `✔ ${c.codigo} aprovada — planeje as atividades de execução` : `Planejar atividades — ${c.codigo}`, `
     <div class="p-3 rounded-lg ${aposAprovacao ? 'bg-emerald-50 border border-emerald-300' : 'bg-neutral-50 border border-neutral-200'} text-[11px] text-neutral-800">
       ${jaTem ? 'Inclua novas atividades na execução desta campanha.' : `Sugestão montada a partir do tipo de ação (${escaparHtml(modelos)}), com datas contadas a partir do início da campanha (${formatarData(c.data_inicio)}). Ajuste títulos, responsáveis, datas e horas; remova ou inclua linhas à vontade.`}
-      As atividades entram no Kanban no projeto e pilar da campanha e ficam vinculadas a ela: quando todas forem concluídas, a execução poderá ser encerrada e a aferição dos resultados começa.
+      As atividades entram no Kanban no projeto e na frente de trabalho da campanha e ficam vinculadas a ela: quando todas forem concluídas, a execução poderá ser encerrada e a aferição dos resultados começa.
     </div>
     <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-[11px]">
       <thead><tr class="text-left text-[10px] uppercase text-neutral-500"><th class="p-1">Atividade</th><th class="p-1">Responsável</th><th class="p-1">Início previsto</th><th class="p-1">Término previsto</th><th class="p-1">Horas</th><th class="p-1">Prioridade</th><th></th></tr></thead>
