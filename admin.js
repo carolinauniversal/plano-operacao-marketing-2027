@@ -1089,7 +1089,7 @@ function admRenderCriacao(alvo) {
         ${pessoas.map(u => opt(u.id, u.nome, d ? d.responsavel_id : '')).join('')}</select></td>
       <td class="p-2"><select id="admCriProj_${chave}" aria-label="Projeto: ${escaparHtml(l.nome)}" onchange="admCriTrocarProjeto('${chave}')" class="${admCampo} text-xs"><option value="">Selecione...</option>
         ${projetos.map(p => opt(p.id, p.nome, projAtual)).join('')}</select>
-        <select id="admCriPilar_${chave}" aria-label="Pilar: ${escaparHtml(l.nome)}" class="${admCampo} text-xs mt-1"><option value="">Pilar...</option>
+        <select id="admCriPilar_${chave}" aria-label="Frente de Trabalho: ${escaparHtml(l.nome)}" class="${admCampo} text-xs mt-1"><option value="">Frente de Trabalho...</option>
         ${(projSel ? projSel.pilares : []).map(p => opt(p.id, p.nome, d ? d.pilar_id : '')).join('')}</select></td>
       <td class="p-2"><select id="admCriPrio_${chave}" aria-label="Prioridade: ${escaparHtml(l.nome)}" class="${admCampo} text-xs"><option value="">Média (padrão)</option>
         ${cadNomes('prioridade').map(n => opt(n, n, d ? (d.prioridade || '') : '')).join('')}</select></td>
@@ -1121,7 +1121,7 @@ function admRenderCriacao(alvo) {
         Se preferir, cada tipo de solicitação pode ir direto para alguém. Sem nenhum destino, o pedido fica salvo sem atividade e a gestão é avisada.</p>
       ${!padrao ? '<p class="mb-3 p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-[11px] font-semibold text-amber-900">Defina o destino padrão para que nenhum pedido fique sem atividade.</p>' : ''}
       <div class="overflow-x-auto"><table class="w-full text-xs">
-        <thead class="text-[10px] uppercase text-neutral-500 text-left"><tr><th class="p-2">Tipo de solicitação</th><th class="p-2">Responsável</th><th class="p-2">Projeto e pilar</th><th class="p-2">Prioridade</th><th class="p-2"></th></tr></thead>
+        <thead class="text-[10px] uppercase text-neutral-500 text-left"><tr><th class="p-2">Tipo de solicitação</th><th class="p-2">Responsável</th><th class="p-2">Projeto e frente de trabalho</th><th class="p-2">Prioridade</th><th class="p-2"></th></tr></thead>
         <tbody class="divide-y divide-neutral-100">${linhas.map(htmlDestino).join('')}</tbody>
       </table></div>
       <p class="text-[10px] text-neutral-500 mt-2">A atividade nasce em "A Fazer", com prazo na data limite do arquivo aprovado (ou na data de uso) e o anexo "Escopo do pedido".
@@ -1136,7 +1136,7 @@ function admRenderCriacao(alvo) {
 
 function admCriTrocarProjeto(chave) {
   const proj = projetos.find(p => p.id === document.getElementById(`admCriProj_${chave}`).value);
-  document.getElementById(`admCriPilar_${chave}`).innerHTML = '<option value="">Pilar...</option>'
+  document.getElementById(`admCriPilar_${chave}`).innerHTML = '<option value="">Frente de Trabalho...</option>'
     + (proj ? proj.pilares.map(p => `<option value="${escaparHtml(p.id)}">${escaparHtml(p.nome)}</option>`).join('') : '');
 }
 
@@ -1145,7 +1145,7 @@ async function admCriSalvarDestino(tipoId) {
   const valor = id => document.getElementById(`admCri${id}_${chave}`).value;
   const registro = { tipo_id: tipoId || null, responsavel_id: valor('Resp'), projeto_id: valor('Proj'), pilar_id: valor('Pilar'), prioridade: valor('Prio') || null };
   if (!registro.responsavel_id || !registro.projeto_id || !registro.pilar_id) {
-    notificar('Escolha o responsável, o projeto e o pilar.', 'erro');
+    notificar('Escolha o responsável, o projeto e a frente de trabalho.', 'erro');
     return;
   }
   const atual = admCri.destinos.find(d => (d.tipo_id || '') === (tipoId || ''));
@@ -1177,7 +1177,7 @@ async function admCriRemoverDestino(id) {
 // ---------- 4. Log de auditoria ----------
 const ADM_TABELAS = {
   tarefas: 'Atividades', tarefa_anotacoes: 'Anotações das atividades', tarefa_arquivos: 'Arquivos das atividades',
-  projetos: 'Projetos', pilares_investimento: 'Pilares', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
+  projetos: 'Projetos', pilares_investimento: 'Frentes de Trabalho', lancamentos_gastos: 'Gastos', realocacoes_orcamento: 'Realocações de verba',
   tipos_gasto: 'Tipos de gasto', projeto_kpis: 'KPIs', kpi_afericoes: 'Aferições de KPI', compras: 'Compras', compra_parcelas: 'Parcelas de compras',
   usuarios: 'Usuários', grupos: 'Grupos', grupo_permissoes: 'Permissões dos grupos', cadastro_opcoes: 'Cadastros',
   campanhas: 'Campanhas de Trade', trade_sla_etapas: 'SLAs de campanhas', trade_sla_tipos: 'SLAs por tipo de ação',
