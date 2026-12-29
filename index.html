@@ -61,7 +61,7 @@
     }
   </style>
   <!-- Classes utilitárias (Tailwind 3.4.17 pré-gerado). Fica por último no head, na mesma posição em que a CDN inseria os estilos. Ao usar classes novas no código, o arquivo precisa ser gerado de novo. -->
-  <link rel="stylesheet" href="tailwind.css?v=2027011001">
+  <link rel="stylesheet" href="tailwind.css?v=2027011201">
 </head>
 <body class="fundo-universal text-neutral-800 font-sans min-h-screen">
 
@@ -2481,13 +2481,14 @@
       const projeto = projetos.find(p => p.id === projetoId);
       const pilar = projeto && projeto.pilares.find(p => p.id === pilarId);
       if (!pilar) return;
-      const vinculos = textoVinculos(
+      const nCompras = typeof cmpCompras !== 'undefined' ? cmpCompras.filter(c => c.pilarId === pilarId).length : 0;
+      const vinculos = [textoVinculos(
         gastos.filter(g => g.pilarId === pilarId).length,
         tarefas.filter(t => t.pilarId === pilarId).length,
         realocacoes.filter(x => x.origemPilarId === pilarId || x.destinoPilarId === pilarId).length
-      );
+      ), nCompras ? `${nCompras} compra(s)` : ''].filter(Boolean).join(', ');
       if (vinculos) {
-        await avisarExclusaoBloqueada('Não é possível excluir', `A frente de trabalho "${pilar.nome}" tem ${vinculos}. Frentes de Trabalho com esse histórico não podem ser excluídas.`);
+        await avisarExclusaoBloqueada('Não é possível excluir', `A frente de trabalho "${pilar.nome}" tem ${vinculos}. Frentes de Trabalho com esse histórico não podem ser excluídas, para não perder o histórico. Você ainda pode editar o nome e a verba dela.`);
         return;
       }
       const r = await abrirDialogo({
@@ -3450,6 +3451,7 @@
         fecharModalNovoPilar();
         notificar(`Frente de Trabalho "${registro.nome}" criada em ${projeto.nome}.`);
         await recarregarDados();
+        if (typeof pjRenderizar === 'function') pjRenderizar();
       });
     }
 
@@ -3474,7 +3476,7 @@
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
-  <script src="projetos-pagina.js?v=2027011201"></script>
+  <script src="projetos-pagina.js?v=2027011203"></script>
   <script src="layout.js?v=2027011101"></script>
 </body>
 </html>
