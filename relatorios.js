@@ -369,13 +369,13 @@ function relMontar() {
       relCard('f-mensal', 'Gastos por mês', 'Quanto foi lançado em cada mês do período.') +
       relCard('f-acumulado', 'Realizado acumulado × orçamento', 'Ritmo de consumo do orçamento ao longo do período.') +
       relCard('f-projetos', 'Orçado × realizado por projeto', 'Acumulado de todos os lançamentos, comparado ao orçamento de cada projeto.', { altura: 280 }) +
-      relCard('f-pilares', 'Execução do orçamento por pilar', 'Percentual do orçamento de cada pilar já consumido (acumulado).', { altura: 300 }) +
+      relCard('f-pilares', 'Execução do orçamento por frente de trabalho', 'Percentual do orçamento de cada frente de trabalho já consumido (acumulado).', { altura: 300 }) +
       relCard('f-tipos', 'Gastos por tipo de despesa', 'As categorias que mais consomem no período (10 maiores + Outros).', { altura: 300 }) +
       relCard('f-fornecedores', 'Gastos por fornecedor', 'Os fornecedores com maior volume no período.', { altura: 300 }) +
       relCard('f-pagamento', 'Gastos por forma de pagamento', 'Como os pagamentos do período foram feitos.', { altura: 200 }) +
       relCard('f-projeto-mes', 'Gastos por projeto ao longo do tempo', 'Composição mensal dos gastos entre os projetos.') +
       (pode('compras.ver') ? relCard('f-caixa', 'Fluxo de caixa das compras', 'Parcelas pagas e a pagar em cada mês do período (compras parceladas, recorrentes e à vista).', { altura: 260, largura: 'lg:col-span-2' }) : '') +
-      relCard('f-realocacoes', 'Realocações de orçamento por pilar', 'Valores recebidos (+) e cedidos (−) por pilar no período.', { altura: 260, largura: 'lg:col-span-2' }) +
+      relCard('f-realocacoes', 'Realocações de orçamento por frente de trabalho', 'Valores recebidos (+) e cedidos (−) por frente de trabalho no período.', { altura: 260, largura: 'lg:col-span-2' }) +
       relCard('f-lancamentos', 'Lançamentos do período', 'Todos os lançamentos, para conferência e auditoria.', { grafico: false, largura: 'lg:col-span-2' })
     )}
 
@@ -677,8 +677,8 @@ function relExecutivo(D) {
   const pjEmRisco = contaSelo('risco') + contaSelo('estourado');
   document.getElementById('rel-kpis').innerHTML = [
     tile('Execução do orçamento', relFmtPct(execucao), `${relFmtMoedaCurta(realizadoAcum)} de ${relFmtMoedaCurta(orcado)}`, stExec),
-    tile('Saldo disponível', relFmtMoedaCurta(orcado - realizadoAcum), deficit > 0 ? `Déficit de ${relFmtMoedaCurta(deficit)} em ${estourados} pilar(es)` : 'Nenhum pilar estourado',
-      deficit > 0 ? { cor: REL_COR.critico, icone: '▲', texto: `${estourados} pilar(es) estourado(s)` } : null),
+    tile('Saldo disponível', relFmtMoedaCurta(orcado - realizadoAcum), deficit > 0 ? `Déficit de ${relFmtMoedaCurta(deficit)} em ${estourados} frente(s) de trabalho` : 'Nenhuma frente de trabalho estourada',
+      deficit > 0 ? { cor: REL_COR.critico, icone: '▲', texto: `${estourados} frente(s) de trabalho estourada(s)` } : null),
     comprometido != null ? tile('Comprometido em compras', relFmtMoedaCurta(comprometido), 'parcelas a pagar (ainda não saíram do caixa)') : tile('Realizado no período', relFmtMoedaCurta(realizadoPer), `${relFmtInt(D.gastosPer.length)} lançamento(s)`),
     tile('Projetos no prazo', comDatas.length ? `${contaSelo('no_prazo')}<span class="text-sm text-neutral-400"> / ${comDatas.length}</span>` : '—',
       comDatas.length ? `${contaSelo('risco')} em risco · ${contaSelo('estourado')} estourado(s)${contaSelo('sem_datas') ? ` · ${contaSelo('sem_datas')} sem datas` : ''}` : `${contaSelo('sem_datas')} projeto(s) sem datas definidas`,
@@ -698,7 +698,7 @@ function relExecutivo(D) {
   const topTipo = relTopN(porTipo, 1)[0];
   if (topTipo && topTipo[0] !== 'Outros') destaques.push(['Maior categoria de gasto', `${topTipo[0]}: ${relFmtMoeda(topTipo[1])} (${relFmtPct(relPct(topTipo[1], realizadoPer))} do período)`]);
   const piorPilar = pilares.map(p => ({ p, pct: relPct(gastoDoPilar(p.id), p.orcado) })).filter(x => x.pct != null).sort((a, b) => b.pct - a.pct)[0];
-  if (piorPilar) destaques.push(['Pilar mais consumido', `${relNomeProjeto(projetos.find(pr => pr.pilares.includes(piorPilar.p))?.id)} · ${piorPilar.p.nome}: ${relFmtPct(piorPilar.pct)} do orçamento`]);
+  if (piorPilar) destaques.push(['Frente de Trabalho mais consumida', `${relNomeProjeto(projetos.find(pr => pr.pilares.includes(piorPilar.p))?.id)} · ${piorPilar.p.nome}: ${relFmtPct(piorPilar.pct)} do orçamento`]);
   const porPessoaAtraso = new Map(); D.atrasadas.forEach(t => porPessoaAtraso.set(t.colaboradorId, (porPessoaAtraso.get(t.colaboradorId) || 0) + 1));
   const maisAtrasos = [...porPessoaAtraso.entries()].sort((a, b) => b[1] - a[1])[0];
   destaques.push(['Atrasos', maisAtrasos ? `${relNomePessoa(maisAtrasos[0])} concentra ${maisAtrasos[1]} de ${D.atrasadas.length} atividade(s) atrasada(s)` : 'Nenhuma atividade atrasada hoje']);
@@ -788,7 +788,7 @@ function relFinanceiro(D) {
     },
     options: relOpcoes({ horizontal: true, empilhado: true, eixo: v => `${v}%`, valor: v => relFmtPct(v), rotulos: { formato: v => relFmtPct(v) } })
   }, pil.length === 0);
-  relTabela('f-pilares', [{ rotulo: 'Projeto' }, { rotulo: 'Pilar' }, { rotulo: 'Orçado', direita: true }, { rotulo: 'Gasto', direita: true }, { rotulo: 'Saldo', direita: true }, { rotulo: '% consumido', direita: true }, { rotulo: 'Situação' }],
+  relTabela('f-pilares', [{ rotulo: 'Projeto' }, { rotulo: 'Frente de Trabalho' }, { rotulo: 'Orçado', direita: true }, { rotulo: 'Gasto', direita: true }, { rotulo: 'Saldo', direita: true }, { rotulo: '% consumido', direita: true }, { rotulo: 'Situação' }],
     pil.map(x => [x.proj, x.nome, { t: relFmtMoeda(x.orc), v: x.orc }, { t: relFmtMoeda(x.gasto), v: x.gasto }, { t: relFmtMoeda(x.orc - x.gasto), v: x.orc - x.gasto },
       { t: relFmtPct(x.pct), v: x.pct }, x.pct > 100 ? '▲ Estourado' : x.pct > 85 ? '● Perto do limite' : '✓ Dentro']));
 
@@ -862,7 +862,7 @@ function relFinanceiro(D) {
 
   // f-lancamentos
   const nomePilarPorId = id => { for (const p of projetos) { const x = p.pilares.find(y => y.id === id); if (x) return x.nome; } return '—'; };
-  relTabela('f-lancamentos', [{ rotulo: 'Data' }, { rotulo: 'Projeto' }, { rotulo: 'Pilar' }, { rotulo: 'Tipo' }, { rotulo: 'Fornecedor' }, { rotulo: 'Pagamento' }, { rotulo: 'Descrição' }, { rotulo: 'Valor', direita: true }],
+  relTabela('f-lancamentos', [{ rotulo: 'Data' }, { rotulo: 'Projeto' }, { rotulo: 'Frente de Trabalho' }, { rotulo: 'Tipo' }, { rotulo: 'Fornecedor' }, { rotulo: 'Pagamento' }, { rotulo: 'Descrição' }, { rotulo: 'Valor', direita: true }],
     [...D.gastosPer].sort((a, b) => String(b.data).localeCompare(String(a.data))).map(g => [
       { t: formatarData(g.data), v: g.data }, relNomeProjeto(g.projetoId), nomePilarPorId(g.pilarId), g.tipo, g.fornecedor, g.formaPgto, g.descricao, { t: relFmtMoeda(g.valor), v: g.valor }]),
     { rodape: ['Total', '', '', '', '', '', `${D.gastosPer.length} lançamento(s)`, { t: relFmtMoeda(totalPer), v: totalPer }], vazio: 'Nenhum lançamento no período.' });
