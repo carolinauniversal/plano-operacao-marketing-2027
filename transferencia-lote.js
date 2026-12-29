@@ -21,7 +21,7 @@ function tlGarantirModal() {
       </div>
       <div class="p-4 border-b border-neutral-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div><label for="tlProjeto" class="${rotulo}">Projeto</label><select id="tlProjeto" onchange="tlAoMudarProjeto()" class="${campo}"></select></div>
-        <div><label for="tlPilar" class="${rotulo}">Pilar</label><select id="tlPilar" onchange="tlRenderizar()" class="${campo}"></select></div>
+        <div><label for="tlPilar" class="${rotulo}">Frente de Trabalho</label><select id="tlPilar" onchange="tlRenderizar()" class="${campo}"></select></div>
         <div><label for="tlResponsavel" class="${rotulo}">Responsável atual</label><select id="tlResponsavel" onchange="tlRenderizar()" class="${campo}"></select></div>
         <div><label for="tlStatus" class="${rotulo}">Status</label><select id="tlStatus" onchange="tlRenderizar()" class="${campo}"></select></div>
         <div class="col-span-2 sm:col-span-4"><label for="tlBusca" class="${rotulo}">Buscar no título</label><input id="tlBusca" type="search" oninput="tlRenderizar()" placeholder="Ex: criar arte, Black Friday" class="${campo}"></div>
@@ -52,7 +52,7 @@ function tlPreencher(id, opcoes, valor) {
 
 function tlPreencherPilares() {
   const projeto = projetos.find(p => p.id === tlValor('tlProjeto'));
-  tlPreencher('tlPilar', [{ valor: 'todos', rotulo: projeto ? 'Todos os pilares' : 'Escolha o projeto' },
+  tlPreencher('tlPilar', [{ valor: 'todos', rotulo: projeto ? 'Todas as frentes de trabalho' : 'Escolha o projeto' },
     ...(projeto ? projeto.pilares.map(p => ({ valor: p.id, rotulo: p.nome })) : [])], 'todos');
   document.getElementById('tlPilar').disabled = !projeto;
 }
