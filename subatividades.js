@@ -130,7 +130,7 @@ function modoModalTarefa(job) {
   sbEl('novaTarBtnMais').textContent = sub ? 'Salvar e adicionar outra' : 'Salvar e criar subatividade';
   const aviso = sbEl('novaTarAvisoSub');
   aviso.classList.toggle('hidden', !sub);
-  aviso.textContent = sub ? `Parte de "${job.titulo}". O projeto e o pilar são os da atividade principal, e as horas contam no tempo previsto dela.` : '';
+  aviso.textContent = sub ? `Parte de "${job.titulo}". O projeto e a frente de trabalho são os da atividade principal, e as horas contam no tempo previsto dela.` : '';
 }
 
 // reserva: dados da principal recém-criada, caso ela ainda não esteja na lista carregada
