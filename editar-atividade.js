@@ -27,7 +27,7 @@ function edtGarantirModal() {
             <select id="edtProjeto" onchange="edtPreencherPilares()" class="w-full border border-neutral-300 rounded p-2 outline-none focus:ring-2 focus:ring-red-600"></select>
           </div>
           <div>
-            <label for="edtPilar" class="block font-bold uppercase text-neutral-700 mb-1">Pilar *</label>
+            <label for="edtPilar" class="block font-bold uppercase text-neutral-700 mb-1">Frente de Trabalho *</label>
             <select id="edtPilar" class="w-full border border-neutral-300 rounded p-2 outline-none focus:ring-2 focus:ring-red-600"></select>
           </div>
         </div>
@@ -77,7 +77,7 @@ function edtParaCampo(iso) {
 function edtPreencherPilares(pilarId) {
   const projeto = projetos.find(p => p.id === document.getElementById('edtProjeto').value);
   const sel = document.getElementById('edtPilar');
-  sel.innerHTML = '<option value="">Selecione o pilar...</option>' +
+  sel.innerHTML = '<option value="">Selecione a frente de trabalho...</option>' +
     (projeto ? projeto.pilares.map(p => `<option value="${p.id}">${escaparHtml(p.nome)}</option>`).join('') : '');
   if (pilarId) sel.value = pilarId;
 }
@@ -94,7 +94,7 @@ function abrirEdicaoTarefa(id) {
   const principal = !t.tarefaPaiId;
   document.getElementById('edtSubtitulo').textContent = ehDeTerceiro(t)
     ? `Responsável: ${nomeUsuario(t.colaboradorId)} · a edição será registrada em seu nome.`
-    : (principal ? 'Atividade principal' : 'Subatividade (projeto, pilar e horas seguem a atividade principal)');
+    : (principal ? 'Atividade principal' : 'Subatividade (projeto, frente de trabalho e horas seguem a atividade principal)');
   document.getElementById('edtTitulo').value = t.titulo || '';
   document.getElementById('edtDescricao').value = t.descricao || '';
 
@@ -150,7 +150,7 @@ async function edtSalvar(e) {
   }
   if (!t.tarefaPaiId) {
     if (v('edtProjeto') !== t.projetoId || v('edtPilar') !== t.pilarId) {
-      if (!v('edtPilar')) { notificar('Selecione o pilar.', 'erro'); return; }
+      if (!v('edtPilar')) { notificar('Selecione a frente de trabalho.', 'erro'); return; }
       dados.projeto_id = v('edtProjeto');
       dados.pilar_id = v('edtPilar');
     }
