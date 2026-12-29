@@ -581,7 +581,8 @@ function pjHtmlPagina(p) {
   const c = r.c;
   const plano = planos.find(pl => pl.id === p.planoId);
   const verHoras = pode('atividades.ver_horas_previstas');
-  const verFinanceiro = p.pilares.some(x => x.orcado !== undefined) && podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver');
+  // A seção aparece mesmo sem frentes de trabalho: é nela que se cadastra a primeira
+  const verFinanceiro = podeAlgum('orcamento.ver', 'projetos.ver', 'compras.ver');
   const horasFeitas = c.doProj.reduce((s, t) => s + Number(t.tempo_gasto || 0), 0);
   const horasPrevistas = c.doProj.reduce((s, t) => s + Number(t.tempo_estimado || 0), 0);
   const pessoas = new Set([...c.doProj.map(t => t.colaboradorId), ...horasPorExecutor(c.doProj).keys()]);
@@ -911,14 +912,14 @@ function pjHtmlOrcamento(p) {
     const pct = orcado > 0 ? Math.min(100, (gasto / orcado) * 100) : (gasto > 0 && !semVerba ? 100 : 0);
     return `
       <tr class="hover:bg-neutral-50">
-        <td class="py-1.5 pr-2 font-bold text-neutral-900">${escaparHtml(pil.nome)}
-          <div class="mt-1 h-1.5 rounded bg-neutral-100 overflow-hidden max-w-[14rem]"><div class="h-full ${saldo < 0 && !semVerba ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${pct}%"></div></div></td>
+        <td class="py-1.5 pr-2 font-bold text-neutral-900"><button type="button" onclick="pjVerPilar('${p.id}', '${pil.id}')" class="text-left font-bold text-neutral-900 hover:text-red-700 hover:underline" title="Ver a frente de trabalho">${escaparHtml(pil.nome)}</button>
+          <div class="mt-1 h-1.5 rounded bg-neutral-100 overflow-hidden max-w-[14rem]"><div class="h-full ${saldo < 0 && !semVerba ? 'bg-red-600' : 'bg-neutral-600'}" style="width:${pct}%"></div></div>
+          <div class="sm:hidden mt-1.5">${pjAcoesPilar(p.id, pil.id)}</div></td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(orcado)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(gasto)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${aberto ? formatarMoeda(aberto) : '—'}</td>
-        <td class="py-1.5 text-right whitespace-nowrap font-bold ${semVerba ? 'text-neutral-400' : saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${semVerba ? 'sem verba' : formatarMoeda(saldo)}
-          ${pode('projetos.alterar') ? `<button type="button" onclick="pjEditarPilar('${p.id}', '${pil.id}')" class="ml-2 text-[10px] font-bold text-neutral-700 hover:underline" title="Editar nome e verba da frente de trabalho">Editar</button>` : ''}
-          ${pode('projetos.excluir') ? `<button type="button" onclick="excluirPilar('${p.id}', '${pil.id}').then(pjRenderizar)" class="ml-2 text-[10px] font-bold text-red-700 hover:underline" title="Excluir frente de trabalho">Excluir</button>` : ''}</td>
+        <td class="py-1.5 text-right whitespace-nowrap font-bold ${semVerba ? 'text-neutral-400' : saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${semVerba ? 'sem verba' : formatarMoeda(saldo)}</td>
+        <td class="hidden sm:table-cell py-1.5 pl-3 text-right whitespace-nowrap">${pjAcoesPilar(p.id, pil.id)}</td>
       </tr>`;
   }).join('');
   const fin = pjFinanceiro(p);
@@ -930,6 +931,7 @@ function pjHtmlOrcamento(p) {
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${formatarMoeda(fin.gasto)}</td>
         <td class="py-1.5 pr-2 text-right whitespace-nowrap">${fin.aberto ? formatarMoeda(fin.aberto) : '—'}</td>
         <td class="py-1.5 text-right whitespace-nowrap ${semVerbaProj ? 'text-neutral-400' : fin.saldo < 0 ? 'text-red-700' : 'text-emerald-700'}">${semVerbaProj ? 'sem verba' : formatarMoeda(fin.saldo)}</td>
+        <td class="hidden sm:table-cell"></td>
       </tr>` : '';
   const verCompras = pode('compras.ver') && typeof cmpCompras !== 'undefined';
   const compras = verCompras ? cmpCompras.filter(x => x.projetoId === p.id).sort((a, b) => String(b.dataCompra).localeCompare(String(a.dataCompra))) : [];
@@ -959,7 +961,7 @@ function pjHtmlOrcamento(p) {
         </div>
         ${p.pilares.length ? `<div class="overflow-x-auto custom-scrollbar"><table class="w-full text-left text-[11px] text-neutral-700">
           <thead class="text-[10px] uppercase text-neutral-500 border-b border-neutral-200"><tr>
-            <th class="${th}">Frente de Trabalho</th><th class="${th} text-right">Orçado</th><th class="${th} text-right">Gasto</th><th class="${th} text-right">Em aberto (compras)</th><th class="py-1.5 text-right">Saldo</th></tr></thead>
+            <th class="${th}">Frente de Trabalho</th><th class="${th} text-right">Orçado</th><th class="${th} text-right">Gasto</th><th class="${th} text-right">Em aberto (compras)</th><th class="py-1.5 text-right">Saldo</th><th class="hidden sm:table-cell py-1.5 pl-3 text-right">Ações</th></tr></thead>
           <tbody class="divide-y divide-neutral-100">${linhasPilar}</tbody>${linhaTotal ? `<tfoot>${linhaTotal}</tfoot>` : ''}</table></div>`
           : `<p class="text-xs text-neutral-400">Nenhuma frente de trabalho cadastrada.${pode('projetos.inserir') ? ' Use "+ Frente de Trabalho" para lançar a verba do projeto (ex.: Mídia, Produção, Brindes).' : ''}</p>`}
         ${verCompras ? `
@@ -972,6 +974,77 @@ function pjHtmlOrcamento(p) {
           </div>` : ''}
       </div>
     </section>`;
+}
+
+// Botões de cada frente de trabalho (pilar de orçamento): ver, editar e excluir
+const PJ_BTN_ACAO = 'px-2 py-1 border rounded text-[10px] font-bold';
+function pjAcoesPilar(projetoId, pilarId) {
+  return `<div class="inline-flex gap-1">
+    <button type="button" onclick="pjVerPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-neutral-300 text-neutral-800 hover:bg-neutral-100" title="Ver atividades, compras e lançamentos">Ver</button>
+    ${pode('projetos.alterar') ? `<button type="button" onclick="pjEditarPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-neutral-300 text-neutral-800 hover:bg-neutral-100" title="Alterar nome e verba">Editar</button>` : ''}
+    ${pode('projetos.excluir') ? `<button type="button" onclick="pjExcluirPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-red-200 text-red-700 hover:bg-red-50" title="Excluir frente de trabalho">Excluir</button>` : ''}
+  </div>`;
+}
+
+async function pjExcluirPilar(projetoId, pilarId) {
+  pjFecharModal();
+  await excluirPilar(projetoId, pilarId);
+  pjRenderizar();
+}
+
+// Ver a frente de trabalho: números e tudo o que está ligado a ela
+function pjVerPilar(projetoId, pilarId) {
+  const p = projetos.find(x => x.id === projetoId);
+  const pil = p && p.pilares.find(x => x.id === pilarId);
+  if (!pil) return;
+  const orcado = Number(pil.orcado || 0), gasto = gastoDoPilar(pil.id), saldo = saldoDoPilar(pil);
+  const aberto = typeof cmpAbertoDoPilar === 'function' ? cmpAbertoDoPilar(pil.id) : 0;
+  const semVerba = orcado === 0 && pjSemVerba(p.id);
+  const ativs = tarefas.filter(t => t.pilarId === pil.id)
+    .sort((a, b) => String(b.prazo || '').localeCompare(String(a.prazo || '')));
+  const compras = pode('compras.ver') && typeof cmpCompras !== 'undefined'
+    ? cmpCompras.filter(c => c.pilarId === pil.id).sort((a, b) => String(b.dataCompra).localeCompare(String(a.dataCompra))) : [];
+  const lancs = gastos.filter(g => g.pilarId === pil.id).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+  const realocs = realocacoes.filter(r => r.origemPilarId === pil.id || r.destinoPilarId === pil.id);
+  const num = (rotulo, valor, cor = 'text-neutral-900') => `<div class="rounded-lg border border-neutral-200 p-2">
+    <p class="text-[10px] uppercase font-bold text-neutral-500">${rotulo}</p><p class="text-sm font-black ${cor}">${valor}</p></div>`;
+  const bloco = (titulo, itens, vazio) => `
+    <div>
+      <p class="text-[11px] font-black uppercase text-neutral-800 mb-1">${titulo} <span class="text-neutral-400">(${itens.length})</span></p>
+      ${itens.length ? `<ul class="divide-y divide-neutral-100 border border-neutral-100 rounded-lg max-h-48 overflow-y-auto custom-scrollbar">${itens.join('')}</ul>`
+        : `<p class="text-[11px] text-neutral-400">${vazio}</p>`}
+    </div>`;
+  const li = (onclick, esq, dir) => `<li>${onclick
+    ? `<button type="button" onclick="${onclick}" class="w-full flex justify-between gap-2 px-2 py-1.5 text-left text-[11px] hover:bg-neutral-50">${esq}<span class="shrink-0 text-neutral-600">${dir}</span></button>`
+    : `<div class="flex justify-between gap-2 px-2 py-1.5 text-[11px]">${esq}<span class="shrink-0 text-neutral-600">${dir}</span></div>`}</li>`;
+  pjModal(`
+    <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider break-words">Frente de Trabalho · ${escaparHtml(p.nome)}</p>
+    <h3 class="text-base font-black text-neutral-900 break-words mb-3">${escaparHtml(pil.nome)}</h3>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+      ${num('Verba', semVerba ? 'sem verba' : formatarMoeda(orcado))}
+      ${num('Gasto', formatarMoeda(gasto))}
+      ${num('A pagar', aberto ? formatarMoeda(aberto) : '—')}
+      ${num('Saldo', semVerba ? '—' : formatarMoeda(saldo), semVerba ? 'text-neutral-400' : saldo < 0 ? 'text-red-700' : 'text-emerald-700')}
+    </div>
+    <div class="space-y-3">
+      ${bloco('Atividades', ativs.map(t => li(`pjFecharModal(); abrirDetalheTarefa('${t.id}')`,
+        `<span class="min-w-0 truncate font-bold text-neutral-900">${escaparHtml(t.titulo)}</span>`,
+        `${escaparHtml(rotuloStatus(t.status))}${t.prazo ? ` · ${formatarData(t.prazo)}` : ''}`)), 'Nenhuma atividade nesta frente de trabalho.')}
+      ${pode('compras.ver') ? bloco('Compras', compras.map(c => li(`pjFecharModal(); cmpDetalhe('${c.id}')`,
+        `<span class="min-w-0 truncate"><strong class="text-neutral-900">${escaparHtml(c.fornecedor)}</strong> · ${formatarData(c.dataCompra)}</span>`,
+        formatarMoeda(cmpResumo(c).total))), 'Nenhuma compra nesta frente de trabalho.') : ''}
+      ${bloco('Lançamentos de gasto', lancs.map(g => li(null,
+        `<span class="min-w-0 truncate">${formatarData(g.data)} · ${escaparHtml(g.fornecedor || g.descricao || '—')}</span>`,
+        formatarMoeda(g.valor))), 'Nenhum gasto lançado.')}
+      ${realocs.length ? bloco('Realocações de verba', realocs.map(r => li(null,
+        `<span class="min-w-0 truncate">${r.origemPilarId === pil.id ? 'Cedeu para ' + escaparHtml(r.destino) : 'Recebeu de ' + escaparHtml(r.origem)}</span>`,
+        `${r.origemPilarId === pil.id ? '−' : '+'}${formatarMoeda(r.valor)}`)), '') : ''}
+    </div>
+    <div class="flex flex-wrap justify-end gap-2 pt-4 mt-4 border-t border-neutral-100">
+      ${pode('projetos.excluir') ? `<button type="button" onclick="pjExcluirPilar('${p.id}', '${pil.id}')" class="px-3 py-1.5 border border-red-200 text-red-700 hover:bg-red-50 rounded text-xs font-bold">Excluir</button>` : ''}
+      ${pode('projetos.alterar') ? `<button type="button" onclick="pjEditarPilar('${p.id}', '${pil.id}')" class="px-3 py-1.5 border border-neutral-300 hover:bg-neutral-100 rounded text-xs font-bold">Editar nome e verba</button>` : ''}
+      <button type="button" onclick="pjFecharModal()" class="px-4 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">Fechar</button>
+    </div>`);
 }
 
 // Editar pilar de orçamento: nome e verba (a alteração fica no log de auditoria)
