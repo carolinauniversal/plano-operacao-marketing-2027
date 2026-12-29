@@ -298,7 +298,7 @@
               <div class="relative flex-1 min-w-0">
                 <label for="kfBusca" class="sr-only">Buscar atividades</label>
                 <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs pointer-events-none" aria-hidden="true">🔍</span>
-                <input id="kfBusca" type="search" oninput="kfDigitou()" placeholder="Buscar qualquer palavra: atividade, projeto, pilar, responsável, data..." class="w-full border border-neutral-300 rounded p-2 pl-8 text-xs outline-none focus:ring-2 focus:ring-red-600">
+                <input id="kfBusca" type="search" oninput="kfDigitou()" placeholder="Buscar qualquer palavra: atividade, projeto, frente de trabalho, responsável, data..." class="w-full border border-neutral-300 rounded p-2 pl-8 text-xs outline-none focus:ring-2 focus:ring-red-600">
               </div>
               <button id="kfBotaoFiltros" type="button" onclick="kfAlternarPainel()" class="md:hidden shrink-0 px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold text-neutral-800">Filtros</button>
             </div>
@@ -312,7 +312,7 @@
                   </select>
                 </div>
                 <div>
-                  <label for="filtroPilarKanban" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Pilar</label>
+                  <label for="filtroPilarKanban" class="block text-[10px] font-bold uppercase text-neutral-600 mb-1">Frente de Trabalho</label>
                   <select id="filtroPilarKanban" onchange="kfMudou()" class="w-full min-w-0 border border-neutral-300 rounded p-1.5 text-xs font-medium outline-none focus:ring-1 focus:ring-red-600 disabled:bg-neutral-100">
                     <option value="todos">Escolha o projeto</option>
                   </select>
@@ -434,9 +434,9 @@
               <span class="text-xs text-emerald-700 font-semibold">Operação Líquida</span>
             </div>
             <div class="glass-card p-4 rounded-xl border-2 border-red-500 bg-red-50/40">
-              <p class="text-[11px] uppercase font-black text-red-700 tracking-wider">Déficit em Pilares</p>
+              <p class="text-[11px] uppercase font-black text-red-700 tracking-wider">Déficit em Frentes de Trabalho</p>
               <h3 id="kpi-deficit-total" class="text-xl font-black text-red-700 mt-1">R$ 0,00</h3>
-              <span id="kpi-qtd-estourados" class="text-xs font-bold text-red-600">0 pilares estourados</span>
+              <span id="kpi-qtd-estourados" class="text-xs font-bold text-red-600">0 frentes de trabalho estouradas</span>
             </div>
             <div class="glass-card p-4 rounded-xl border border-neutral-300 bg-neutral-50">
               <p class="text-[11px] uppercase font-bold text-neutral-600 tracking-wider">Total Realocado</p>
@@ -453,7 +453,7 @@
             <div class="p-4 bg-red-600 text-white flex justify-between items-center">
               <div class="flex items-center space-x-2">
                 <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                <h3 class="font-bold text-sm tracking-wide">Atenção Crítica: Budgets de Pilares Estourados</h3>
+                <h3 class="font-bold text-sm tracking-wide">Atenção Crítica: Budgets de Frentes de Trabalho Estouradas</h3>
               </div>
               <span class="text-[11px] bg-black text-white font-black px-2.5 py-0.5 rounded uppercase">Déficit Ativo</span>
             </div>
@@ -462,7 +462,7 @@
                 <thead class="text-neutral-700 uppercase font-black border-b border-red-200">
                   <tr>
                     <th class="pb-2">Projeto</th>
-                    <th class="pb-2">Pilar Estourado</th>
+                    <th class="pb-2">Frente de Trabalho Estourada</th>
                     <th class="pb-2 text-right">Orçado</th>
                     <th class="pb-2 text-right">Gasto</th>
                     <th class="pb-2 text-right text-red-700">Déficit</th>
@@ -716,7 +716,7 @@
             <select id="novaTarProjeto" onchange="atualizarPilaresNovaTarefa()" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
           </div>
           <div>
-            <label for="novaTarPilar" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Pilar *</label>
+            <label for="novaTarPilar" class="block text-xs font-bold uppercase text-neutral-700 mb-1">Frente de Trabalho *</label>
             <select id="novaTarPilar" required class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></select>
           </div>
         </div>
@@ -784,11 +784,11 @@
         </div>
         <div>
           <div class="flex flex-wrap justify-between items-baseline gap-2 mb-1">
-            <p class="text-xs font-bold uppercase text-neutral-700">Pilares e verba <span class="normal-case font-semibold text-neutral-400">— opcional</span></p>
+            <p class="text-xs font-bold uppercase text-neutral-700">Frentes de Trabalho e verba <span class="normal-case font-semibold text-neutral-400">— opcional</span></p>
             <span id="novoProjetoPilaresTotal" class="text-[11px] font-bold text-neutral-700"></span>
           </div>
           <div id="novoProjetoPilares" class="space-y-2" oninput="pjSomarPilaresNovos()"></div>
-          <button type="button" onclick="pjAdicionarPilarNovo()" class="mt-2 px-3 py-1.5 border border-dashed border-neutral-400 rounded text-xs font-bold text-neutral-700 hover:bg-neutral-50 w-full">＋ Adicionar pilar</button>
+          <button type="button" onclick="pjAdicionarPilarNovo()" class="mt-2 px-3 py-1.5 border border-dashed border-neutral-400 rounded text-xs font-bold text-neutral-700 hover:bg-neutral-50 w-full">＋ Adicionar frente de trabalho</button>
         </div>
         <div>
           <p class="text-xs font-bold uppercase text-neutral-700 mb-1">KPIs do projeto</p>
@@ -802,13 +802,13 @@
 
   <div id="modalNovoPilar" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-300">
-      <h3 class="text-base font-black text-neutral-900 mb-1">Novo Pilar de Investimento</h3>
+      <h3 class="text-base font-black text-neutral-900 mb-1">Nova Frente de Trabalho</h3>
       <p class="text-xs text-neutral-500 mb-2">Projeto: <strong id="modalPilarNomeProjeto" class="text-red-600"></strong></p>
       <form onsubmit="salvarNovoPilar(event)" class="space-y-3">
         <input type="hidden" id="modalPilarProjetoId">
-        <input type="text" id="novoPilarNome" placeholder="Nome do Pilar" required class="w-full border rounded p-2 text-xs outline-none">
-        <input type="number" step="0.01" min="0" id="novoPilarValor" placeholder="Verba do pilar (R$)" required class="w-full border rounded p-2 text-xs outline-none">
-        <div class="flex justify-end space-x-2 pt-2"><button type="button" onclick="fecharModalNovoPilar()" class="px-3 py-1.5 border rounded text-xs">Cancelar</button><button type="submit" class="px-4 py-1.5 bg-red-600 text-white rounded text-xs font-bold">Salvar Pilar</button></div>
+        <input type="text" id="novoPilarNome" placeholder="Nome da Frente de Trabalho" required class="w-full border rounded p-2 text-xs outline-none">
+        <input type="number" step="0.01" min="0" id="novoPilarValor" placeholder="Verba da frente de trabalho (R$)" required class="w-full border rounded p-2 text-xs outline-none">
+        <div class="flex justify-end space-x-2 pt-2"><button type="button" onclick="fecharModalNovoPilar()" class="px-3 py-1.5 border rounded text-xs">Cancelar</button><button type="submit" class="px-4 py-1.5 bg-red-600 text-white rounded text-xs font-bold">Salvar Frente de Trabalho</button></div>
       </form>
     </div>
   </div>
@@ -981,7 +981,7 @@
       if (!error) return 'Erro desconhecido.';
       const msg = error.message || String(error);
       if (error.code === '23505') return 'Já existe um registro com esse nome ou e-mail.';
-      if (error.code === '23503') return 'Projeto, pilar ou responsável não encontrado.';
+      if (error.code === '23503') return 'Projeto, frente de trabalho ou responsável não encontrado.';
       if (error.code === '23514') return `Valor não aceito pelo banco (${msg}).`;
       if (/row-level security|permission denied/i.test(msg)) return 'Seu grupo não tem permissão para esta gravação.';
       if (error.code === 'PGRST202' || error.code === '42P01' || error.code === 'PGRST205' || /could not find the (function|table)/i.test(msg)) {
@@ -1775,7 +1775,7 @@
           ${htmlVinculoJob(t)}
           ${typeof cpChipTarefa === 'function' ? cpChipTarefa(t) : ''}
           ${t.descricao ? `<p class="text-[11px] text-neutral-500 mb-1.5 line-clamp-2 leading-snug">${escaparHtml(t.descricao)}</p>` : ''}
-          <p class="text-[11px] text-red-600 font-semibold mb-2 leading-snug">Pilar: ${pi ? escaparHtml(pi.nome) : 'Geral'}</p>
+          <p class="text-[11px] text-red-600 font-semibold mb-2 leading-snug">Frente de Trabalho: ${pi ? escaparHtml(pi.nome) : 'Geral'}</p>
 
           <dl class="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-neutral-100 bg-neutral-50 p-2 text-[10px] leading-tight">
             <div class="min-w-0"><dt class="text-neutral-500">Responsável</dt><dd class="font-bold text-neutral-800">${resp ? escaparHtml(resp.nome) : 'N/A'}</dd></div>
@@ -2013,7 +2013,7 @@
     function preencherSelectPilares(idSelectProjeto, idSelectPilar) {
       const projeto = projetos.find(p => p.id === document.getElementById(idSelectProjeto).value);
       const selPilar = document.getElementById(idSelectPilar);
-      selPilar.innerHTML = '<option value="">Selecione o Pilar...</option>';
+      selPilar.innerHTML = '<option value="">Selecione a Frente de Trabalho...</option>';
       if (!projeto) return;
       projeto.pilares.forEach(p => {
         const opt = document.createElement('option');
@@ -2078,7 +2078,7 @@
       document.getElementById('kpi-pct-exec').textContent = `${pctExec.toFixed(1).replace('.', ',')}% executado`;
       document.getElementById('kpi-saldo').textContent = formatarMoeda(saldo);
       document.getElementById('kpi-deficit-total').textContent = formatarMoeda(totalDeficit);
-      document.getElementById('kpi-qtd-estourados').textContent = `${estourados.length} pilares estourados`;
+      document.getElementById('kpi-qtd-estourados').textContent = `${estourados.length} frentes de trabalho estouradas`;
       document.getElementById('kpi-total-realocado').textContent = formatarMoeda(totalRealocado);
       document.getElementById('kpi-qtd-realocacoes').textContent = `${realocacoes.length} transferências`;
       document.getElementById('badge-contador-realocacoes').textContent = `${realocacoes.length} registros`;
@@ -2452,12 +2452,12 @@
                 ${linhaPeriodoProjeto(p.id)}
               </div>
               ${podeAlgum('projetos.inserir', 'projetos.excluir') ? `<span class="flex flex-wrap gap-2">
-                ${pode('projetos.inserir') ? `<button onclick="abrirModalNovoPilar('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">+ Novo Pilar</button>` : ''}
+                ${pode('projetos.inserir') ? `<button onclick="abrirModalNovoPilar('${p.id}')" class="px-3 py-1.5 border border-neutral-300 rounded text-xs font-bold hover:bg-neutral-100">+ Nova Frente de Trabalho</button>` : ''}
                 ${pode('projetos.excluir') ? `<button type="button" onclick="excluirProjeto('${p.id}')" class="px-3 py-1.5 border border-red-300 rounded text-xs font-bold text-red-700 hover:bg-red-50">Excluir Projeto</button>` : ''}
               </span>` : ''}
             </div>
             ${typeof paBlocoProjeto === 'function' ? paBlocoProjeto(p) : ''}
-            ${pilares || '<p class="text-xs text-neutral-400">Nenhum pilar cadastrado.</p>'}
+            ${pilares || '<p class="text-xs text-neutral-400">Nenhuma frente de trabalho cadastrada.</p>'}
             ${typeof kpiBlocoProjeto === 'function' ? kpiBlocoProjeto(p) : ''}
           </div>
         `;
@@ -2487,21 +2487,21 @@
         realocacoes.filter(x => x.origemPilarId === pilarId || x.destinoPilarId === pilarId).length
       );
       if (vinculos) {
-        await avisarExclusaoBloqueada('Não é possível excluir', `O pilar "${pilar.nome}" tem ${vinculos}. Pilares com esse histórico não podem ser excluídos.`);
+        await avisarExclusaoBloqueada('Não é possível excluir', `A frente de trabalho "${pilar.nome}" tem ${vinculos}. Frentes de Trabalho com esse histórico não podem ser excluídas.`);
         return;
       }
       const r = await abrirDialogo({
-        titulo: 'Excluir pilar?',
-        mensagem: `"${pilar.nome}" será excluído do projeto "${projeto.nome}", junto com o orçamento de ${formatarMoeda(pilar.orcado)}. Esta ação não pode ser desfeita.`,
+        titulo: 'Excluir frente de trabalho?',
+        mensagem: `"${pilar.nome}" será excluída do projeto "${projeto.nome}", junto com o orçamento de ${formatarMoeda(pilar.orcado)}. Esta ação não pode ser desfeita.`,
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir', valor: 'excluir', estilo: 'vermelho' }]
       });
       if (r.valor !== 'excluir') return;
       const { data, error } = await clienteSupabase.from('pilares_investimento').delete().eq('id', pilarId).select('id');
       if (error || !data || !data.length) {
-        notificar(error && error.code === '23503' ? 'Este pilar recebeu lançamentos ou atividades e não pode ser excluído.' : `Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro');
+        notificar(error && error.code === '23503' ? 'Esta frente de trabalho recebeu lançamentos ou atividades e não pode ser excluída.' : `Não foi possível excluir: ${error ? mensagemErro(error) : 'sem permissão.'}`, 'erro');
         return;
       }
-      notificar('Pilar excluído.');
+      notificar('Frente de Trabalho excluída.');
       await recarregarDados();
     }
 
@@ -2521,7 +2521,7 @@
       const total = projeto.pilares.reduce((s, p) => s + Number(p.orcado || 0), 0);
       const r = await abrirDialogo({
         titulo: 'Excluir projeto?',
-        mensagem: `"${projeto.nome}" será excluído com ${projeto.pilares.length} pilar(es), orçamento de ${formatarMoeda(total)}, KPIs e aferições${projeto.arquivo ? ' e o PDF anexado' : ''}. Esta ação não pode ser desfeita.`,
+        mensagem: `"${projeto.nome}" será excluído com ${projeto.pilares.length} frente(s) de trabalho, orçamento de ${formatarMoeda(total)}, KPIs e aferições${projeto.arquivo ? ' e o PDF anexado' : ''}. Esta ação não pode ser desfeita.`,
         botoes: [{ rotulo: 'Cancelar', valor: null }, { rotulo: 'Excluir projeto', valor: 'excluir', estilo: 'vermelho' }]
       });
       if (r.valor !== 'excluir') return;
@@ -3400,8 +3400,8 @@
         if (projetoId && pilaresNovos.length) {
           const { error: erroPil } = await clienteSupabase.from('pilares_investimento')
             .insert(pilaresNovos.map(x => ({ projeto_id: projetoId, nome: x.nome, valor_orcado: x.valor_orcado })));
-          if (erroPil) notificar(`O projeto foi criado, mas os pilares não foram gravados: ${mensagemErro(erroPil)} Inclua-os na página do projeto.`, 'erro');
-          else avisoPilares = ` ${pilaresNovos.length} pilar(es) com verba de ${formatarMoeda(pilaresNovos.reduce((s, x) => s + x.valor_orcado, 0))}.`;
+          if (erroPil) notificar(`O projeto foi criado, mas as frentes de trabalho não foram gravadas: ${mensagemErro(erroPil)} Inclua-as na página do projeto.`, 'erro');
+          else avisoPilares = ` ${pilaresNovos.length} frente(s) de trabalho com verba de ${formatarMoeda(pilaresNovos.reduce((s, x) => s + x.valor_orcado, 0))}.`;
         }
         let avisoArquivo = '';
         if (arquivo && projetoId) {
@@ -3413,7 +3413,7 @@
           }
         }
         fecharModalNovoProjeto();
-        notificar(`Projeto "${nome}" criado${kpisNovos.length ? ` com ${kpisNovos.length} KPI(s)` : ''}.${avisoPilares}${avisoArquivo}${pilaresNovos.length ? '' : ' Agora cadastre os pilares e a verba dele.'}`);
+        notificar(`Projeto "${nome}" criado${kpisNovos.length ? ` com ${kpisNovos.length} KPI(s)` : ''}.${avisoPilares}${avisoArquivo}${pilaresNovos.length ? '' : ' Agora cadastre as frentes de trabalho e a verba dele.'}`);
         await recarregarDados();
         if (projetoId && typeof pjAbrirProjeto === 'function' && abaPermitida('projetos')) pjAbrirProjeto(projetoId);
       });
@@ -3444,11 +3444,11 @@
       await comBotaoOcupado(e, async () => {
         const { error } = await clienteSupabase.from('pilares_investimento').insert(registro);
         if (error) {
-          notificar(error.code === '23505' ? 'Este projeto já tem um pilar com esse nome.' : `Não foi possível criar o pilar: ${mensagemErro(error)}`, 'erro');
+          notificar(error.code === '23505' ? 'Este projeto já tem uma frente de trabalho com esse nome.' : `Não foi possível criar a frente de trabalho: ${mensagemErro(error)}`, 'erro');
           return;
         }
         fecharModalNovoPilar();
-        notificar(`Pilar "${registro.nome}" criado em ${projeto.nome}.`);
+        notificar(`Frente de Trabalho "${registro.nome}" criada em ${projeto.nome}.`);
         await recarregarDados();
       });
     }
@@ -3457,24 +3457,24 @@
   <!-- KPIs dos projetos e módulo de relatórios (gestão e diretoria) -->
   <script src="kpis.js?v=2027010301"></script>
   <script src="projetos-arquivos.js?v=2026122407"></script>
-  <script src="relatorios.js?v=2027010601"></script>
+  <script src="relatorios.js?v=2027011201"></script>
   <script src="notificacoes.js?v=2026122407"></script>
-  <script src="transferencia-lote.js?v=2026122407"></script>
-  <script src="kanban-filtros.js?v=2026122407"></script>
-  <script src="subatividades.js?v=2026122407"></script>
+  <script src="transferencia-lote.js?v=2027011201"></script>
+  <script src="kanban-filtros.js?v=2027011201"></script>
+  <script src="subatividades.js?v=2027011201"></script>
   <script src="arquivos-atividade.js?v=2026122407"></script>
   <script src="painel-ao-vivo.js?v=2026122407"></script>
-  <script src="compras.js?v=2027010901"></script>
+  <script src="compras.js?v=2027011201"></script>
   <script src="estoque.js?v=2027011001"></script>
   <script src="tempo-real.js?v=2027010801"></script>
-  <script src="editar-atividade.js?v=2026122407"></script>
-  <script src="admin.js?v=2027011001"></script>
+  <script src="editar-atividade.js?v=2027011201"></script>
+  <script src="admin.js?v=2027011201"></script>
   <script src="trade-formulario.js?v=2026122407"></script>
-  <script src="campanhas.js?v=2026122407"></script>
+  <script src="campanhas.js?v=2027011201"></script>
   <script src="criacao-formulario.js?v=2026122407"></script>
   <script src="pedidos-criacao.js?v=2026122407"></script>
   <script src="tv.js?v=2027010501"></script>
-  <script src="projetos-pagina.js?v=2027010901"></script>
+  <script src="projetos-pagina.js?v=2027011201"></script>
   <script src="layout.js?v=2027011101"></script>
 </body>
 </html>
