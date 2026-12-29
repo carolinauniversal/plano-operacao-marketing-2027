@@ -73,7 +73,7 @@ function kfPreencherPilares() {
   const sel = kfEl('filtroPilarKanban');
   const anterior = sel.value;
   const projeto = projetos.find(p => p.id === kfEl('filtroProjetoKanban').value);
-  sel.innerHTML = `<option value="todos">${projeto ? 'Todos os pilares' : 'Escolha o projeto'}</option>`;
+  sel.innerHTML = `<option value="todos">${projeto ? 'Todas as frentes de trabalho' : 'Escolha o projeto'}</option>`;
   (projeto && projeto.pilares || []).forEach(p => {
     const o = document.createElement('option');
     o.value = p.id;
