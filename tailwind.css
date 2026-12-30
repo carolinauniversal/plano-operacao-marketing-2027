@@ -780,6 +780,9 @@ video {
 .h-px {
   height: 1px;
 }
+.max-h-44 {
+  max-height: 11rem;
+}
 .max-h-48 {
   max-height: 12rem;
 }
@@ -1957,6 +1960,9 @@ video {
 .antialiased {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+.accent-black {
+  accent-color: #000;
 }
 .accent-red-600 {
   accent-color: #dc2626;
