@@ -982,6 +982,7 @@ function pjAcoesPilar(projetoId, pilarId) {
   return `<div class="inline-flex gap-1">
     <button type="button" onclick="pjVerPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-neutral-300 text-neutral-800 hover:bg-neutral-100" title="Ver atividades, compras e lançamentos">Ver</button>
     ${pode('projetos.alterar') ? `<button type="button" onclick="pjEditarPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-neutral-300 text-neutral-800 hover:bg-neutral-100" title="Alterar nome e verba">Editar</button>` : ''}
+    ${pode('projetos.alterar') && ((projetos.find(x => x.id === projetoId) || {}).pilares || []).length > 1 ? `<button type="button" onclick="pjMoverItens('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-neutral-300 text-neutral-800 hover:bg-neutral-100" title="Mover atividades, compras e lançamentos para outra frente de trabalho">Mover</button>` : ''}
     ${pode('projetos.excluir') ? `<button type="button" onclick="pjExcluirPilar('${projetoId}', '${pilarId}')" class="${PJ_BTN_ACAO} border-red-200 text-red-700 hover:bg-red-50" title="Excluir frente de trabalho">Excluir</button>` : ''}
   </div>`;
 }
@@ -1042,9 +1043,73 @@ function pjVerPilar(projetoId, pilarId) {
     </div>
     <div class="flex flex-wrap justify-end gap-2 pt-4 mt-4 border-t border-neutral-100">
       ${pode('projetos.excluir') ? `<button type="button" onclick="pjExcluirPilar('${p.id}', '${pil.id}')" class="px-3 py-1.5 border border-red-200 text-red-700 hover:bg-red-50 rounded text-xs font-bold">Excluir</button>` : ''}
+      ${pode('projetos.alterar') && p.pilares.length > 1 && (ativs.length || compras.length || lancs.length) ? `<button type="button" onclick="pjMoverItens('${p.id}', '${pil.id}')" class="px-3 py-1.5 border border-neutral-300 hover:bg-neutral-100 rounded text-xs font-bold">Mover itens para outra frente</button>` : ''}
       ${pode('projetos.alterar') ? `<button type="button" onclick="pjEditarPilar('${p.id}', '${pil.id}')" class="px-3 py-1.5 border border-neutral-300 hover:bg-neutral-100 rounded text-xs font-bold">Editar nome e verba</button>` : ''}
       <button type="button" onclick="pjFecharModal()" class="px-4 py-1.5 bg-black hover:bg-neutral-800 text-white rounded text-xs font-bold">Fechar</button>
     </div>`);
+}
+
+// Mover atividades, compras e lançamentos para outra frente de trabalho do mesmo projeto
+// (as subatividades acompanham a atividade principal; o gasto passa a contar na frente de destino)
+function pjMoverItens(projetoId, pilarId) {
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const p = projetos.find(x => x.id === projetoId);
+  const pil = p && p.pilares.find(x => x.id === pilarId);
+  if (!pil) return;
+  const destinos = p.pilares.filter(x => x.id !== pil.id);
+  if (!destinos.length) { notificar('Este projeto tem só uma frente de trabalho. Crie outra para poder mover os itens.', 'erro'); return; }
+  const ativs = tarefas.filter(t => t.pilarId === pil.id && !t.tarefaPaiId);
+  const nSubs = id => tarefas.filter(t => t.tarefaPaiId === id).length;
+  const compras = pode('compras.alterar') && typeof cmpCompras !== 'undefined' ? cmpCompras.filter(c => c.pilarId === pil.id) : [];
+  const lancs = gastos.filter(g => g.pilarId === pil.id);
+  const bloco = (tipo, titulo, itens) => !itens.length ? '' : `
+    <fieldset class="min-w-0 border border-neutral-200 rounded-lg">
+      <legend class="sr-only">${titulo}</legend>
+      <label class="flex items-center gap-2 px-2 py-1.5 bg-neutral-50 rounded-t-lg text-[11px] font-black uppercase text-neutral-800 cursor-pointer">
+        <input type="checkbox" data-todos="${tipo}" onchange="document.querySelectorAll('[data-mover=${tipo}]').forEach(c => c.checked = this.checked)" class="accent-black">
+        ${titulo} <span class="text-neutral-400">(${itens.length})</span> <span class="ml-auto normal-case font-bold text-neutral-500">marcar todos</span></label>
+      <ul class="divide-y divide-neutral-100 max-h-44 overflow-y-auto custom-scrollbar">${itens.map(([id, esq, dir]) => `
+        <li><label class="flex items-center gap-2 px-2 py-1.5 text-[11px] cursor-pointer hover:bg-neutral-50">
+          <input type="checkbox" data-mover="${tipo}" value="${id}" class="accent-black shrink-0">
+          <span class="min-w-0 flex-1 truncate">${esq}</span><span class="shrink-0 text-neutral-600">${dir}</span></label></li>`).join('')}</ul>
+    </fieldset>`;
+  pjModal(`
+    <p class="text-[10px] uppercase font-bold text-neutral-500 tracking-wider break-words">${escaparHtml(p.nome)}</p>
+    <h3 class="text-base font-black text-neutral-900 break-words">Mover itens de "${escaparHtml(pil.nome)}"</h3>
+    <p class="text-xs text-neutral-500 mb-4">Marque o que vai para a outra frente de trabalho. As subatividades acompanham a atividade principal, e o gasto passa a contar na frente de destino.</p>
+    <form onsubmit="pjSalvarMover(event, '${p.id}', '${pil.id}')" class="space-y-3">
+      <div>${pjRotulo('pjMovDestino', 'Mover para a frente de trabalho *')}<select id="pjMovDestino" required class="${PJ_CAMPO}">
+        <option value="">Escolha…</option>${destinos.map(x => `<option value="${x.id}">${escaparHtml(x.nome)}</option>`).join('')}</select></div>
+      ${bloco('tarefa', 'Atividades', ativs.map(t => [t.id, `<strong class="text-neutral-900">${escaparHtml(t.titulo)}</strong>${nSubs(t.id) ? ` <span class="text-neutral-500">+ ${nSubs(t.id)} subatividade(s)</span>` : ''}`, escaparHtml(rotuloStatus(t.status))]))}
+      ${bloco('compra', 'Compras', compras.map(c => [c.id, `<strong class="text-neutral-900">${escaparHtml(c.fornecedor)}</strong> · ${formatarData(c.dataCompra)}`, formatarMoeda(cmpResumo(c).total)]))}
+      ${bloco('lancamento', 'Lançamentos de gasto', lancs.map(g => [g.id, `${formatarData(g.data)} · ${escaparHtml(g.fornecedor || g.descricao || '—')}`, formatarMoeda(g.valor)]))}
+      ${pjBotoesForm('Mover selecionados')}
+    </form>`);
+  pjEl('pjMovDestino').focus();
+}
+
+async function pjSalvarMover(e, projetoId, pilarId) {
+  e.preventDefault();
+  if (!usuarioPodeGerir('projetos.alterar')) return;
+  const form = e.target;
+  const destino = pjEl('pjMovDestino').value;
+  const marcados = tipo => [...form.querySelectorAll(`[data-mover="${tipo}"]:checked`)].map(c => c.value);
+  const sel = { tarefa: marcados('tarefa'), compra: marcados('compra'), lancamento: marcados('lancamento') };
+  if (!destino) { notificar('Escolha a frente de trabalho de destino.', 'erro'); return; }
+  if (!sel.tarefa.length && !sel.compra.length && !sel.lancamento.length) { notificar('Marque pelo menos um item para mover.', 'erro'); return; }
+  const p = projetos.find(x => x.id === projetoId);
+  const dest = p && p.pilares.find(x => x.id === destino);
+  await comBotaoOcupado(e, async () => {
+    const { data, error } = await clienteSupabase.rpc('frente_mover_itens', {
+      p_origem: pilarId, p_destino: destino, p_tarefas: sel.tarefa, p_compras: sel.compra, p_lancamentos: sel.lancamento
+    });
+    if (error) { notificar(`Não foi possível mover: ${mensagemErro(error)}`, 'erro'); return; }
+    const partes = [[data.atividades, 'atividade(s)'], [data.compras, 'compra(s)'], [data.lancamentos, 'lançamento(s)']].filter(x => x[0]).map(x => `${x[0]} ${x[1]}`);
+    pjFecharModal();
+    notificar(`Movido para "${dest ? dest.nome : 'a outra frente'}": ${partes.join(', ')}.`);
+    await recarregarDados();
+    pjRenderizar();
+  });
 }
 
 // Editar pilar de orçamento: nome e verba (a alteração fica no log de auditoria)
