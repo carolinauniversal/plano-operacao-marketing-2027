@@ -9,8 +9,9 @@ let cpFiltro = { ano: '', regional: '', fase: 'abertas', busca: '' };
 let cpDetalheId = null;
 
 const CP_FASES = [
-  { id: 'abertas', rotulo: 'Em andamento', status: ['Recebida', 'Em análise', 'Readequação', 'Aprovada', 'Em execução', 'Em aferição'] },
-  { id: 'triagem', rotulo: 'Triagem e análise', status: ['Recebida', 'Em análise', 'Readequação'] },
+  { id: 'abertas', rotulo: 'Em andamento', status: ['Recebida', 'Em análise', 'Readequação', 'Validação financeira', 'Aprovação comercial', 'Aprovada', 'Em execução', 'Em aferição'] },
+  { id: 'triagem', rotulo: 'Montagem', status: ['Recebida', 'Em análise', 'Readequação'] },
+  { id: 'aprovacao', rotulo: 'Em aprovação', status: ['Validação financeira', 'Aprovação comercial'] },
   { id: 'execucao', rotulo: 'Aprovadas e em execução', status: ['Aprovada', 'Em execução'] },
   { id: 'afericao', rotulo: 'Aferição de resultados', status: ['Em aferição'] },
   { id: 'finalizadas', rotulo: 'Finalizadas', status: ['Encerrada', 'Reprovada', 'Cancelada'] },
@@ -18,6 +19,7 @@ const CP_FASES = [
 ];
 const CP_STATUS_COR = {
   'Recebida': 'bg-sky-100 text-sky-800', 'Em análise': 'bg-amber-100 text-amber-800', 'Readequação': 'bg-orange-200 text-orange-900',
+  'Validação financeira': 'bg-cyan-100 text-cyan-900', 'Aprovação comercial': 'bg-blue-100 text-blue-900',
   'Reprovada': 'bg-neutral-300 text-neutral-700', 'Aprovada': 'bg-emerald-100 text-emerald-800', 'Em execução': 'bg-violet-100 text-violet-800',
   'Em aferição': 'bg-indigo-100 text-indigo-800', 'Encerrada': 'bg-neutral-900 text-white', 'Cancelada': 'bg-neutral-200 text-neutral-500'
 };
@@ -80,13 +82,16 @@ async function cpCarregar() {
   // Banco ainda sem a tabela (migração pendente): a aplicação segue funcionando sem a aba
   cpCampanhas = error ? [] : (data || []);
   if (error) console.warn('Campanhas:', error.message);
+  if (typeof cpCarregarFluxo === 'function') await cpCarregarFluxo();
   cpAtualizarBadge();
 }
 
 function cpAtualizarBadge() {
   const b = document.getElementById('badgeCampanhas');
   if (!b) return;
-  const n = podeAlgum('campanhas.alterar', 'campanhas.aprovar') ? cpCampanhas.filter(c => c.status === 'Recebida').length : 0;
+  // Para quem monta: solicitações novas, ajustes pedidos e campanhas aprovadas ainda sem atividades
+  const n = podeAlgum('campanhas.alterar', 'campanhas.aprovar', 'campanhas.enviar_aprovacao')
+    ? cpCampanhas.filter(c => c.status === 'Recebida' || c.status === 'Readequação' || (c.status === 'Aprovada' && !cpAtividades(c.id).length)).length : 0;
   b.textContent = n;
   b.classList.toggle('hidden', !n);
 }
@@ -394,20 +399,27 @@ function cpEtapaAtual(s) {
 
 function cpProximoPasso(c, ativ) {
   const alterar = pode('campanhas.alterar');
-  const aprovar = pode('campanhas.aprovar');
+  const montar = pode('campanhas.enviar_aprovacao');
   const btn = (rotulo, acao) => ({ rotulo, acao });
   const concl = ativ.filter(t => t.status === 'Concluído').length;
+  const plano = c.plano && typeof c.plano === 'object';
+  const pend = typeof cpPendente === 'function' ? cpPendente(c.id) : null;
   switch (c.status) {
     case 'Recebida':
-      return { texto: 'Nova solicitação. Faça a triagem: confira os dados e pontue na matriz de priorização.', botao: alterar ? btn('📊 Pontuar na matriz', `cpPontuar('${c.id}')`) : null };
+      return { texto: 'Nova solicitação. A analista de Trade confere o pedido e monta a campanha: mecânicas, fluxo, investimentos e cronograma.', botao: montar ? btn('📝 Montar a campanha', `cpMontar('${c.id}')`) : null };
     case 'Em análise':
-      return c.pontuacao_total === null
-        ? { texto: 'Em análise. Pontue na matriz de priorização para apoiar a decisão.', botao: alterar ? btn('📊 Pontuar na matriz', `cpPontuar('${c.id}')`) : null }
-        : { texto: `Pontuação ${c.pontuacao_total} — ${c.classificacao}. Registre a decisão: aprovar, pedir readequação ou reprovar.`, botao: aprovar ? btn('✔ Registrar decisão', `cpDecidir('${c.id}')`) : null };
+      return plano
+        ? { texto: 'Campanha montada. Revise e envie para a validação financeira: a plataforma gera o link para você colar no e-mail.', botao: montar ? btn('📨 Enviar para validação financeira', `cpEnviarAprovacao('${c.id}')`) : null }
+        : { texto: 'Em montagem. Registre mecânicas, fluxo, investimentos e cronograma para enviar à aprovação.', botao: montar ? btn('📝 Montar a campanha', `cpMontar('${c.id}')`) : null };
     case 'Readequação':
-      return { texto: 'Readequação pedida. Ajuste os dados com o solicitante (✎ Editar) e registre uma nova decisão.', botao: aprovar ? btn('✔ Registrar decisão', `cpDecidir('${c.id}')`) : null };
+      return { texto: 'Ajustes pedidos. Veja as observações no fluxo, ajuste a campanha e reenvie: a nova rodada começa pela validação financeira.', botao: montar ? btn('📝 Ajustar a campanha', `cpMontar('${c.id}')`) : null, alerta: true };
+    case 'Validação financeira':
+    case 'Aprovação comercial':
+      return { texto: `Aguardando a ${c.status.toLowerCase()} (${c.status === 'Validação financeira' ? 'departamento financeiro' : 'head, gerente ou diretoria comercial'}). ${pend && !pend.link_copiado_em ? 'O link ainda não foi copiado: cole-o no e-mail para o aprovador.' : 'A decisão e as observações voltam para cá.'}`,
+        botao: podeAlgum('campanhas.enviar_aprovacao', 'campanhas.aprovar') ? btn('🔗 Link e texto do e-mail', `cpMostrarLink('${c.id}')`) : null };
     case 'Aprovada':
-      return { texto: 'Campanha aprovada. Próximo passo: planejar as atividades que vão executá-la.', botao: alterar ? btn('🗂 Planejar atividades', `cpPlanejar('${c.id}')`) : null, destaque: true };
+      return { texto: 'Aprovada pelo Financeiro e pelo Comercial. Agora é fazer a campanha acontecer: defina a verba e crie as atividades pelo cronograma.',
+        botao: alterar ? (c.projeto_id ? btn('🗂 Criar atividades pelo cronograma', `cpPlanejar('${c.id}')`) : btn('🚀 Fazer a campanha acontecer', `cpPrepararExecucao('${c.id}')`)) : null, destaque: true };
     case 'Em execução':
       return ativ.length && concl === ativ.length
         ? { texto: 'Todas as atividades de execução foram concluídas. Conclua a execução para abrir o período de aferição dos resultados.', botao: alterar ? btn('✔ Concluir execução', `cpConcluirExecucao('${c.id}')`) : null, destaque: true }
@@ -440,11 +452,19 @@ function cpRenderDetalhe() {
   const bt = (rotulo, acao, estilo = 'border border-neutral-300 text-neutral-800 hover:bg-neutral-100') => `<button type="button" onclick="${acao}" class="px-3 py-1.5 rounded text-[11px] font-bold ${estilo}">${rotulo}</button>`;
   const nome = id => id ? escaparHtml(nomeUsuario(id)) : '—';
 
+  const montar = pode('campanhas.enviar_aprovacao');
+  const emAprovacao = ['Validação financeira', 'Aprovação comercial'].includes(c.status);
   const acoes = [
-    alterar && CP_EDITAVEIS.includes(c.status) ? bt('✎ Editar dados', `cpEditar('${c.id}')`) : '',
+    montar && CP_ANTES_DECISAO.includes(c.status) ? bt(c.plano ? '📝 Editar a campanha' : '📝 Montar a campanha', `cpMontar('${c.id}')`, 'bg-black hover:bg-neutral-800 text-white') : '',
+    montar && ['Em análise', 'Readequação'].includes(c.status) && c.plano ? bt('📨 Enviar para validação financeira', `cpEnviarAprovacao('${c.id}')`, 'bg-red-600 hover:bg-red-700 text-white') : '',
+    emAprovacao && podeAlgum('campanhas.enviar_aprovacao', 'campanhas.aprovar') ? bt('🔗 Link e e-mail', `cpMostrarLink('${c.id}')`) : '',
+    emAprovacao && aprovar ? bt('✔ Registrar decisão recebida', `cpRegistrarDecisao('${c.id}')`) : '',
+    emAprovacao && montar ? bt('↩ Recolher para ajustes', `cpRecolher('${c.id}')`, 'border border-amber-400 text-amber-800 hover:bg-amber-50') : '',
+    alterar && CP_EDITAVEIS.includes(c.status) ? bt('✎ Dados da solicitação', `cpEditar('${c.id}')`) : '',
     alterar && CP_ANTES_DECISAO.includes(c.status) ? bt(c.pontuacao_total === null ? '📊 Pontuar' : '📊 Revisar pontuação', `cpPontuar('${c.id}')`) : '',
-    aprovar && CP_ANTES_DECISAO.includes(c.status) ? bt('✔ Decidir', `cpDecidir('${c.id}')`, 'bg-black hover:bg-neutral-800 text-white') : '',
-    alterar && ['Aprovada', 'Em execução'].includes(c.status) ? bt('🗂 Planejar atividades', `cpPlanejar('${c.id}')`) : '',
+    (aprovar || montar) && CP_ANTES_DECISAO.includes(c.status) ? bt('Devolver ou reprovar', `cpDecidir('${c.id}')`) : '',
+    alterar && ['Aprovada', 'Em execução'].includes(c.status) ? bt(c.projeto_id ? '💰 Verba e responsável' : '🚀 Fazer acontecer', `cpPrepararExecucao('${c.id}')`) : '',
+    alterar && ['Aprovada', 'Em execução'].includes(c.status) && c.projeto_id ? bt('🗂 Planejar atividades', `cpPlanejar('${c.id}')`) : '',
     alterar && c.status === 'Em execução' ? bt('✔ Concluir execução', `cpConcluirExecucao('${c.id}')`) : '',
     alterar && c.status === 'Em aferição' ? bt('📈 Registrar resultados', `cpEncerrar('${c.id}')`) : '',
     aprovar && !['Encerrada', 'Cancelada', 'Reprovada'].includes(c.status) ? bt('Cancelar campanha', `cpCancelar('${c.id}')`, 'border border-amber-400 text-amber-800 hover:bg-amber-50') : '',
@@ -470,27 +490,40 @@ function cpRenderDetalhe() {
         <div class="flex items-center gap-2 shrink-0">${cpBadge(c.status)}
           <button type="button" onclick="cpFecharDetalhe()" aria-label="Fechar" class="text-neutral-400 hover:text-black text-xl leading-none px-1">×</button></div>
       </div>
-      <ol class="mt-3 grid grid-cols-6 gap-1 text-[9px] sm:text-[10px] font-bold" aria-label="Etapas do fluxo">
-        ${CP_ETAPAS.map((e, i) => {
-          const feito = etapa > i || c.status === 'Encerrada';
-          const atual = etapa === i;
-          const cor = etapa < 0 ? 'bg-neutral-100 text-neutral-400' : feito ? 'bg-emerald-600 text-white' : atual ? 'bg-red-600 text-white' : 'bg-neutral-100 text-neutral-500';
-          return `<li class="rounded px-1 py-1 text-center leading-tight ${cor}" ${atual ? 'aria-current="step"' : ''}>${feito ? '✓ ' : ''}${e}</li>`;
-        }).join('')}
-      </ol>
     </div>
 
     <div class="p-5 space-y-4 text-xs">
-      ${passo.texto ? `<div class="p-3 rounded-lg border flex flex-wrap items-center gap-3 ${passo.alerta ? 'bg-red-50 border-red-300' : passo.destaque ? 'bg-emerald-50 border-emerald-300' : 'bg-neutral-50 border-neutral-200'}">
+      ${typeof cpHtmlFluxo === 'function' ? cpHtmlFluxo(c, cpAprovacoesDe(c.id), { ativ }) : ''}
+      ${passo.texto ? `<div class="p-3 rounded-lg border flex flex-wrap items-center gap-3 ${passo.alerta ? 'bg-amber-50 border-amber-300' : passo.destaque ? 'bg-emerald-50 border-emerald-300' : 'bg-neutral-50 border-neutral-200'}">
         <p class="flex-1 min-w-[14rem] font-semibold text-neutral-800"><span class="text-[10px] font-black uppercase text-neutral-500 block">Próximo passo</span>${escaparHtml(passo.texto)}</p>
         ${passo.botao ? `<button type="button" onclick="${passo.botao.acao}" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black">${passo.botao.rotulo}</button>` : ''}
       </div>` : ''}
       ${acoes ? `<div class="flex flex-wrap gap-2">${acoes}</div>` : ''}
 
+      <section class="border border-neutral-200 rounded-lg">
+        <div class="px-3 py-2 bg-neutral-50 rounded-t-lg flex flex-wrap justify-between items-center gap-2">
+          <h4 class="text-xs font-black text-neutral-900">A campanha: mecânicas, fluxo, investimentos e cronograma</h4>
+          ${c.plano_atualizado_em ? `<span class="text-[10px] text-neutral-500">atualizada em ${fmtDataHora(c.plano_atualizado_em)}</span>` : ''}
+        </div>
+        <div class="p-3">${typeof cpHtmlPlano === 'function' ? cpHtmlPlano(c.plano, { vazio: pode('campanhas.enviar_aprovacao') && CP_ANTES_DECISAO.includes(c.status) ? 'A campanha ainda não foi montada. Use "📝 Montar a campanha".' : 'A campanha ainda não foi montada.' }) : ''}</div>
+      </section>
+
+      <section class="border border-neutral-200 rounded-lg">
+        <h4 class="px-3 py-2 bg-neutral-50 rounded-t-lg text-xs font-black text-neutral-900">Aprovações e comentários</h4>
+        <div class="p-3 space-y-3">
+          ${typeof cpHtmlConversa === 'function' ? cpHtmlConversa(cpAprovacoesDe(c.id), cpComentariosDe(c.id)) : ''}
+          ${podeAlgum('campanhas.enviar_aprovacao', 'campanhas.alterar', 'campanhas.aprovar') ? `<div class="pt-2 border-t border-neutral-100 space-y-2">
+            <label for="cpComentarioTexto" class="block text-[10px] uppercase font-bold text-neutral-500">Responder ou comentar (os aprovadores veem na página do link)</label>
+            <textarea id="cpComentarioTexto" rows="2" maxlength="4000" class="w-full border border-neutral-300 rounded p-2 text-xs outline-none focus:ring-2 focus:ring-red-600"></textarea>
+            <button type="button" onclick="cpComentar('${c.id}')" class="px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-100 text-[11px] font-bold">Comentar</button>
+          </div>` : ''}
+        </div>
+      </section>
+
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         ${item('Valor solicitado', c.valor_estimado !== null ? cpMoeda(c.valor_estimado) : ((c.dados || {}).precisa_cotacao ? 'Precisa de cotação' : '—'))}
-        ${item('Valor aprovado', cpMoeda(c.valor_aprovado))}
-        ${item('Investimento realizado', cpMoeda(c.investimento_realizado))}
+        ${item('Investimento da campanha', cpMoeda(c.investimento_previsto))}
+        ${item('Valor aprovado · realizado', `${cpMoeda(c.valor_aprovado)} · ${cpMoeda(c.investimento_realizado)}`)}
         ${item('Período', `${formatarData(c.data_inicio)} a ${formatarData(c.data_fim)}`)}
         ${item('Antecedência', `<span class="${c.fora_do_prazo ? 'text-red-700' : ''}">${c.antecedencia_dias_uteis ?? '—'} dias úteis (mín. ${c.antecedencia_minima ?? '—'})${c.fora_do_prazo ? ' · fora do prazo' : ''}</span>`)}
         ${item('Prioridade', c.pontuacao_total !== null ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded ${cpCorClassificacao(c.pontuacao_total)}">${c.pontuacao_total} · ${escaparHtml(c.classificacao || '')}</span>` : 'Não pontuada')}
@@ -633,58 +666,29 @@ function cpPontAtualizar() {
   alvo.innerHTML = `<span>Total: ${total} / 100</span><span>${escaparHtml(cpClassificacao(total))}</span>`;
 }
 
+// Triagem: antes de montar, devolver ao solicitante (readequação) ou reprovar. A aprovação passa pelo fluxo
+// (validação financeira e aprovação comercial pelos links).
 function cpDecidir(id) {
   const c = cpPorId(id);
   if (!c) return;
-  const pessoas = usuarios.filter(u => !u.solicitacao_pendente && (!u.status || u.status === 'ativo'))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const opProj = projetos.map(p => `<option value="${p.id}" ${p.id === c.projeto_id ? 'selected' : ''}>${escaparHtml(p.nome)}</option>`).join('');
-  admAbrirModal(`Decisão — ${c.codigo}`, `
+  admAbrirModal(`Devolver ou reprovar — ${c.codigo}`, `
     <p class="text-[11px] text-neutral-600"><strong>${escaparHtml(c.titulo)}</strong> · ${c.pontuacao_total !== null ? `pontuação ${c.pontuacao_total} (${escaparHtml(c.classificacao)})` : 'ainda não pontuada'} · solicitado ${c.valor_estimado !== null ? cpMoeda(c.valor_estimado) : 'com cotação'}</p>
-    <fieldset class="grid grid-cols-3 gap-2" onchange="cpDecAlternar()">
+    <p class="text-[11px] p-2 rounded bg-neutral-50 border border-neutral-200">Para aprovar, monte a campanha e envie para a validação financeira: a aprovação final é do Comercial, pelo link.</p>
+    <fieldset class="grid grid-cols-2 gap-2">
       <legend class="sr-only">Decisão</legend>
-      ${[['aprovar', '✔ Aprovar', 'emerald'], ['readequar', '↺ Pedir readequação', 'amber'], ['reprovar', '✕ Reprovar', 'red']].map(([v, r, cor], i) => `
+      ${[['readequar', '↺ Devolver para readequação', 'amber'], ['reprovar', '✕ Reprovar a solicitação', 'red']].map(([v, r, cor], i) => `
         <label class="flex items-center gap-2 p-2 rounded border border-${cor}-300 bg-${cor}-50 cursor-pointer font-bold">
           <input type="radio" name="decisao" value="${v}" ${i === 0 ? 'checked' : ''} required class="accent-red-600">${r}</label>`).join('')}
     </fieldset>
-    <div id="cpDecAprovar" class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-emerald-200 bg-emerald-50/40">
-      <div>${admRotulo('cpDecValor', 'Valor aprovado (R$) *')}<input id="cpDecValor" name="valor" type="number" min="0" step="0.01" value="${c.valor_estimado ?? ''}" class="${admCampo}"></div>
-      <div>${admRotulo('cpDecResp', 'Responsável no Marketing')}<select id="cpDecResp" name="responsavel" class="${admCampo}">
-        ${pessoas.map(u => `<option value="${u.id}" ${u.id === (c.responsavel_id || usuarioLogado.id) ? 'selected' : ''}>${escaparHtml(u.nome)}${u.id === usuarioLogado.id ? ' (você)' : ''}</option>`).join('')}</select></div>
-      <div>${admRotulo('cpDecProjeto', 'Projeto da verba *')}<select id="cpDecProjeto" name="projeto" onchange="cpDecPilares()" class="${admCampo}"><option value="">Selecione...</option>${opProj}</select></div>
-      <div>${admRotulo('cpDecPilar', 'Frente de Trabalho da verba *')}<select id="cpDecPilar" name="pilar" class="${admCampo}"></select></div>
-      <p class="sm:col-span-2 text-[11px] text-emerald-900">As atividades da campanha serão criadas neste projeto e nesta frente de trabalho. Depois de aprovar, você será levado a planejá-las.</p>
-    </div>
-    <div>${admRotulo('cpDecParecer', 'Parecer *')}<textarea id="cpDecParecer" name="parecer" rows="3" maxlength="4000" required class="${admCampo}" placeholder="Fundamento da decisão; na readequação, o que precisa mudar"></textarea></div>`,
+    <div>${admRotulo('cpDecParecer', 'Parecer *')}<textarea id="cpDecParecer" name="parecer" rows="3" maxlength="4000" required class="${admCampo}" placeholder="O que precisa mudar ou o motivo da reprovação"></textarea></div>`,
     async (fd) => {
       const decisao = String(fd.get('decisao'));
-      const parametros = { p_campanha_id: id, p_decisao: decisao, p_parecer: String(fd.get('parecer') || '').trim() };
-      if (decisao === 'aprovar') {
-        const valor = fd.get('valor');
-        if (valor === '' || valor === null) { notificar('Informe o valor aprovado.', 'erro'); return false; }
-        if (!fd.get('projeto') || !fd.get('pilar')) { notificar('Escolha o projeto e a frente de trabalho da verba.', 'erro'); return false; }
-        Object.assign(parametros, { p_valor_aprovado: Number(valor), p_projeto_id: fd.get('projeto'), p_pilar_id: fd.get('pilar'), p_responsavel_id: fd.get('responsavel') || null });
-      }
-      const { error } = await clienteSupabase.rpc('campanha_decidir', parametros);
+      const { error } = await clienteSupabase.rpc('campanha_decidir', { p_campanha_id: id, p_decisao: decisao, p_parecer: String(fd.get('parecer') || '').trim() });
       if (error) { notificar(mensagemErro(error), 'erro'); return false; }
-      notificar({ aprovar: 'Campanha aprovada.', readequar: 'Readequação solicitada.', reprovar: 'Solicitação reprovada.' }[decisao]);
-      // Aprovada: segue direto para o planejamento das atividades
-      setTimeout(async () => {
-        await cpDepoisDeGravar(id);
-        if (decisao === 'aprovar' && pode('campanhas.alterar')) cpPlanejar(id, true);
-      }, 0);
+      notificar(decisao === 'readequar' ? 'Readequação registrada.' : 'Solicitação reprovada.');
+      setTimeout(() => cpDepoisDeGravar(id), 0);
       return true;
-    }, { largura: 'max-w-2xl', rotuloSalvar: 'Registrar decisão' });
-  cpDecPilares(c.pilar_id);
-  cpDecAlternar();
-}
-
-function cpDecAlternar() {
-  const v = (document.querySelector('#admModalForm input[name="decisao"]:checked') || {}).value;
-  const bloco = document.getElementById('cpDecAprovar');
-  if (!bloco) return;
-  bloco.classList.toggle('hidden', v !== 'aprovar');
-  bloco.querySelectorAll('input,select').forEach(el => { el.disabled = v !== 'aprovar'; });
+    }, { largura: 'max-w-xl', rotuloSalvar: 'Registrar' });
 }
 
 function cpDecPilares(selecionado = '') {
@@ -748,15 +752,20 @@ function cpPlanejar(id, aposAprovacao = false) {
   const c = cpPorId(id);
   if (!c) return;
   if (!['Aprovada', 'Em execução'].includes(c.status)) { notificar('Só é possível planejar atividades de campanhas aprovadas ou em execução.', 'erro'); return; }
+  if (!c.projeto_id || !c.pilar_id) { cpPrepararExecucao(id); return; }
   const resp = cpResponsaveis();
   if (!resp.length) { notificar('Seu grupo não pode criar atividades, ou não há pessoas ativas para recebê-las.', 'erro'); return; }
   const padrao = resp.some(u => u.id === c.responsavel_id) ? c.responsavel_id : (resp.some(u => u.id === usuarioLogado.id) ? usuarioLogado.id : resp[0].id);
   const jaTem = cpAtividades(id).length > 0;
-  const linhas = jaTem ? [cpLinhaSugerida(c, ['', 0, 2])] : cpSugestoes(c);
-  const modelos = cpModelos(c).map(m => (typeof TF_MODELOS !== 'undefined' && TF_MODELOS[m]) || m).join(', ');
+  const doCronograma = typeof cpSugestoesCronograma === 'function' ? cpSugestoesCronograma(c) : [];
+  const linhas = jaTem ? [cpLinhaSugerida(c, ['', 0, 2])] : (doCronograma.length ? doCronograma : cpSugestoes(c));
+  const modelos = doCronograma.length && !jaTem ? 'cronograma aprovado da campanha'
+    : cpModelos(c).map(m => (typeof TF_MODELOS !== 'undefined' && TF_MODELOS[m]) || m).join(', ');
   admAbrirModal(aposAprovacao ? `✔ ${c.codigo} aprovada — planeje as atividades de execução` : `Planejar atividades — ${c.codigo}`, `
     <div class="p-3 rounded-lg ${aposAprovacao ? 'bg-emerald-50 border border-emerald-300' : 'bg-neutral-50 border border-neutral-200'} text-[11px] text-neutral-800">
-      ${jaTem ? 'Inclua novas atividades na execução desta campanha.' : `Sugestão montada a partir do tipo de ação (${escaparHtml(modelos)}), com datas contadas a partir do início da campanha (${formatarData(c.data_inicio)}). Ajuste títulos, responsáveis, datas e horas; remova ou inclua linhas à vontade.`}
+      ${jaTem ? 'Inclua novas atividades na execução desta campanha.' : doCronograma.length
+        ? `Uma atividade para cada etapa do cronograma aprovado, com as datas definidas na campanha (datas já passadas vão para o próximo dia útil). Ajuste títulos, responsáveis, datas e horas; "↺ Sugerir pelo tipo de ação" acrescenta as tarefas típicas (${escaparHtml(cpModelos(c).map(m => (typeof TF_MODELOS !== 'undefined' && TF_MODELOS[m]) || m).join(', '))}).`
+        : `Sugestão montada a partir do tipo de ação (${escaparHtml(modelos)}), com datas contadas a partir do início da campanha (${formatarData(c.data_inicio)}). Ajuste títulos, responsáveis, datas e horas; remova ou inclua linhas à vontade.`}
       As atividades entram no Kanban no projeto e na frente de trabalho da campanha e ficam vinculadas a ela: quando todas forem concluídas, a execução poderá ser encerrada e a aferição dos resultados começa.
     </div>
     <div class="overflow-x-auto custom-scrollbar"><table class="w-full text-[11px]">
